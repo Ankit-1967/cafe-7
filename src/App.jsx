@@ -96,7 +96,7 @@ function CafeMain() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#0d0b0a] text-stone-200 flex flex-col justify-between overflow-x-hidden selection:bg-amber-500 selection:text-black">
+    <div className="relative min-h-screen bg-[#0d0b0a] text-stone-200 flex flex-col justify-between overflow-x-clip selection:bg-amber-500 selection:text-black">
       {/* Animated CAFE 7 One-by-One Splash Loader while Sheet Fetches */}
       <CafeSplashLoader isVisible={isInitialLoading} />
 

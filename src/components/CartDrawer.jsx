@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCafe } from '../context/CafeContext';
 import { formatCafeTimeDisplay } from '../utils/geoUtils';
 import {
@@ -63,6 +63,21 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
   const [formErrors, setFormErrors] = useState({});
 
   const recentOrders = clientOrders.slice(0, 3);
+
+  // Lock page scrolling behind CartDrawer while open
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -325,7 +340,7 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity overscroll-none touch-none"
         onClick={onClose}
       />
 

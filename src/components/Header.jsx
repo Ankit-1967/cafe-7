@@ -35,11 +35,11 @@ export default function Header({ onOpenCart, onOpenAdmin }) {
         return;
       }
 
-      if (diff > 10) {
+      if (diff > 8) {
         // Scrolling down: hide header cleanly to free screen space
         setIsHeaderVisible(false);
         lastScrollYRef.current = currentY;
-      } else if (diff < -6) {
+      } else if (diff < -2) {
         // Scrolling up: reveal header immediately
         setIsHeaderVisible(true);
         lastScrollYRef.current = currentY;
