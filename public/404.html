@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cafe 7 Fast Food — Redirecting...</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var search = window.location.search || '';
+        var hash = window.location.hash || '';
+        var adminMatch = path.match(/^(.*)\/admin\/?$/i);
+        if (adminMatch) {
+          var base = adminMatch[1] || '';
+          var sep = search ? '&' : '?';
+          window.location.replace(base + '/' + search + sep + 'admin=1' + hash);
+          return;
+        }
+        // Fallback: bounce unknown nested routes cleanly to repo root
+        var parts = path.split('/').filter(Boolean);
+        var rootPath = parts.length > 0 ? '/' + parts[0] + '/' : '/';
+        window.location.replace(rootPath + search + hash);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

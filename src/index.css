@@ -1,0 +1,136 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: #0d0b0a;
+  color: #f7f2ea;
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar in Warm Amber */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #14110f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #322b24;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #e59b20;
+}
+
+/* Atmospheric Ambient Warm Espresso & Amber Lighting */
+.ambient-coffee-bg {
+  background: radial-gradient(circle at 50% 0%, rgba(229, 155, 32, 0.12) 0%, rgba(225, 29, 72, 0.06) 45%, rgba(13, 11, 10, 0) 75%);
+}
+
+.ambient-card {
+  background: rgba(22, 19, 17, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ambient-card:hover {
+  border-color: rgba(229, 155, 32, 0.35);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 0 20px rgba(229, 155, 32, 0.12);
+}
+
+/* Warm Crema Glow & Accent Highlights */
+.text-amber-glow {
+  color: #f59e0b;
+  text-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+}
+
+.text-crimson-glow {
+  color: #fb7185;
+  text-shadow: 0 0 15px rgba(225, 29, 72, 0.4);
+}
+
+/* Splash Loader One-by-One Letter Animation */
+@keyframes cafeLetterStep {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+    filter: blur(4px);
+  }
+
+  20%,
+  75% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+
+  95%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(-6px) scale(0.95);
+    filter: blur(2px);
+  }
+}
+
+@keyframes cafeShimmerBar {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.animate-cafe-letter {
+  display: inline-block;
+  opacity: 0;
+  animation: cafeLetterStep 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cafe-bar {
+  animation: cafeShimmerBar 1.4s ease-in-out infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Staggered Menu Card Entrance Animation */
+@keyframes menuCardReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-menu-card {
+  animation: menuCardReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-menu-card {
+    animation: none;
+  }
+}

@@ -1,0 +1,220 @@
+import React, { useState, useEffect } from 'react';
+import { useCafe } from '../context/CafeContext';
+import { buildDynamicUpiUrl, generateQrDataUrl } from '../utils/upiUtils';
+import {
+  X,
+  ShieldCheck,
+  ExternalLink,
+  Lock,
+  ArrowRight
+} from 'lucide-react';
+
+export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
+  const {
+    settings,
+    totalAmount,
+    cart,
+    orderMode,
+    tableNumber,
+    deliveryAddress,
+    customerInfo,
+    appliedCoupon,
+    subtotal,
+    discountAmount,
+    deliveryCharge,
+    recordOrder,
+    clearCart,
+    submitOrderToSheet
+  } = useCafe();
+
+  const [orderId] = useState(() => `C7-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
+  const [upiUrl, setUpiUrl] = useState('');
+  const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes countdown
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Generate dynamic QR code on modal open
+  useEffect(() => {
+    if (isOpen && totalAmount > 0) {
+      const url = buildDynamicUpiUrl({
+        upiId: settings.upiId,
+        upiName: settings.upiName,
+        amount: totalAmount,
+        orderId,
+      });
+      setUpiUrl(url);
+
+      generateQrDataUrl(url).then((dataUrl) => {
+        setQrCodeDataUrl(dataUrl);
+      });
+    }
+  }, [isOpen, totalAmount, settings, orderId]);
+
+  // Countdown timer
+  useEffect(() => {
+    if (!isOpen) return;
+    const interval = setInterval(() => {
+      setTimerSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const formatTimer = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  const handleConfirmOrder = async () => {
+    setIsSubmitting(true);
+
+    // Build itemized string
+    const itemsSummary = cart
+      .map((i) => `${i.quantity}x ${i.name} (₹${i.price * i.quantity})`)
+      .join(', ');
+
+    const newOrder = {
+      id: orderId,
+      timestamp: new Date().toISOString(),
+      orderType: orderMode,
+      tableOrAddress:
+        orderMode === 'DINE_IN'
+          ? `Table ${tableNumber || 'Dine-In'}`
+          : orderMode === 'DELIVERY'
+            ? (deliveryAddress || 'Amb Local Delivery')
+            : 'Counter Takeaway',
+      customerName: customerInfo.name || 'Cafe Customer',
+      customerPhone: customerInfo.phone || 'N/A',
+      items: cart,
+      itemsSummary,
+      subtotal,
+      discountAmount,
+      deliveryCharge,
+      totalAmount,
+      couponApplied: appliedCoupon?.code || 'NONE',
+      upiUtr: 'UPI_DIRECT',
+      paymentStatus: 'PAID_VERIFY_COUNTER',
+      orderStatus: 'NEW', // Kitchen status
+    };
+
+    // 1. Save in client safe-zone cache & clear active cart immediately after order
+    recordOrder(newOrder);
+    clearCart();
+
+    // 2. Dispatch to live Google Sheet (which appends row to Orders tab & sends CallMeBot WhatsApp alert)
+    try {
+      await submitOrderToSheet(newOrder);
+    } catch (err) {
+      console.warn('Google Sheet live dispatch error, order preserved locally:', err);
+    }
+
+    setIsSubmitting(false);
+    onPaymentConfirmed(newOrder);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-black/85 backdrop-blur-md"
+        onClick={onClose}
+      />
+
+      {/* Modal Dialog */}
+      <div className="relative w-full max-w-lg bg-[#0e0e14] border border-white/10 rounded-3xl shadow-2xl p-6 z-10 max-h-[90vh] overflow-y-auto">
+        {/* Close Button */}
+        <button
+          onClick={onClose}
+          className="absolute top-5 right-5 p-1.5 rounded-full bg-white/10 text-gray-400 hover:text-white transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        {/* Header */}
+        <div className="text-center mb-5">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold mb-2">
+            <Lock className="w-3.5 h-3.5 text-amber-500" />
+            Locked Amount Payment • {orderId}
+          </div>
+          <h2 className="font-display font-extrabold text-2xl text-white">
+            Scan & Pay via UPI
+          </h2>
+          <div className="mt-1 flex items-center justify-center gap-2 text-xs text-stone-400">
+            <span>QR expires in:</span>
+            <span className="font-mono font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
+              {formatTimer(timerSeconds)}
+            </span>
+          </div>
+        </div>
+
+        {/* Dynamic Amount Box */}
+        <div className="bg-gradient-to-r from-[#1c120c] via-[#14110f] to-[#1c120c] p-4 rounded-2xl border border-amber-500/30 text-center mb-5 shadow-warm-amber">
+          <p className="text-xs text-stone-400 uppercase tracking-wider font-semibold">
+            Exact Bill Amount
+          </p>
+          <div className="font-display font-black text-4xl text-amber-400 tracking-tight mt-0.5">
+            ₹{totalAmount}.00
+          </div>
+          <p className="text-[11px] text-stone-400 mt-1">
+            Pay directly to: <strong className="text-stone-200">{settings.upiName}</strong>
+          </p>
+        </div>
+
+        {/* QR Code Container */}
+        <div className="flex flex-col items-center justify-center mb-5">
+          <div className="p-3 bg-white rounded-2xl shadow-xl border-4 border-amber-500/30 relative group">
+            {qrCodeDataUrl ? (
+              <img
+                src={qrCodeDataUrl}
+                alt="UPI Payment QR"
+                className="w-52 h-52 object-contain"
+              />
+            ) : (
+              <div className="w-52 h-52 flex items-center justify-center text-stone-500 text-xs">
+                Generating QR...
+              </div>
+            )}
+            <div className="absolute inset-0 bg-black/80 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold p-4 text-center">
+              Scan with any UPI App (GPay, PhonePe, Paytm, BHIM)
+            </div>
+          </div>
+
+          {/* Mobile Direct UPI Intent Link */}
+          <div className="w-full mt-3">
+            <a
+              href={upiUrl}
+              className="w-full py-3 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-amber-500/30"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+              Tap to Pay in UPI App
+            </a>
+          </div>
+        </div>
+
+        {/* Confirm & Place Order */}
+        <div className="space-y-3">
+          <button
+            onClick={handleConfirmOrder}
+            disabled={isSubmitting}
+            className={`w-full py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 shadow-warm-amber transition-all ${!isSubmitting
+              ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white hover:brightness-110 active:scale-[0.98]'
+              : 'bg-white/10 text-stone-500 cursor-not-allowed'
+              }`}
+          >
+            {isSubmitting ? (
+              <span>Sending Order to Kitchen...</span>
+            ) : (
+              <>
+                <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                <span>Confirm Payment & Place Order</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

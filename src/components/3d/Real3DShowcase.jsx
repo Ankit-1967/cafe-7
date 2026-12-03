@@ -1,0 +1,454 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { FreeMode, Mousewheel } from 'swiper/modules';
+import 'swiper/css';
+import 'swiper/css/free-mode';
+import { useCafe } from '../../context/CafeContext';
+import * as THREE from 'three';
+import {
+  Sparkles,
+  Flame,
+  Clock,
+  Plus,
+  Minus,
+  Check,
+  Eye,
+  Utensils
+} from 'lucide-react';
+
+const REAL_3D_ITEMS = [
+  {
+    id: 'BUR-01',
+    name: 'Cafe 7 Monster Tower Burger',
+    category: 'Gourmet Burgers',
+    price: 169,
+    image: './images/3d_burger_real.jpg',
+    tag: 'Double Crispy Patty • Melted Cheddar',
+    desc: 'Crafted with double crispy smash patties, house-smoked crimson chili relish, molten cheddar flow, and caramelized sweet onions on a toasted golden brioche bun.',
+    badge: 'Real 3D Signature Smash',
+    prepTime: '12-14 mins',
+    highlight: 'House Secret Red Glaze',
+    calories: '540 kcal'
+  },
+  {
+    id: 'PIZ-01',
+    name: 'Smoky Barbecue Farmhouse Pizza',
+    category: 'Artisan Stone Pizza',
+    price: 249,
+    image: './images/3d_pizza_real.jpg',
+    tag: 'Long Stretchy Mozzarella Pull',
+    desc: 'Charred thin crust baked at 400°C stone heat. Loaded with smoky BBQ paneer, crisp bell peppers, sweet golden corn, and authentic slow-melted mozzarella cheese pull.',
+    badge: 'Real 3D Stone-Baked',
+    prepTime: '15-18 mins',
+    highlight: 'Hand-Stretched 8-Inch Crust',
+    calories: '680 kcal'
+  },
+  {
+    id: 'COF-01',
+    name: 'Signature Red Cloud Mocha',
+    category: 'Artisan Specialty Coffee',
+    price: 129,
+    image: './images/3d_coffee_real.jpg',
+    tag: 'Artisan Leaf Rosetta • Steaming Espresso',
+    desc: 'Dark roast Arabica double shot extracted fresh, velvety steamed whole milk, dark cocoa infusion, and handcrafted leaf Rosetta latte art in our matte-black ceramic cup.',
+    badge: 'Real 3D Artisan Brew',
+    prepTime: '5-7 mins',
+    highlight: '100% Arabica Roast',
+    calories: '185 kcal'
+  },
+  {
+    id: 'SHK-01',
+    name: 'Nutella Brownie Overload Shake',
+    category: 'Signature Coolers & Shakes',
+    price: 159,
+    image: './images/3d_shake_real.jpg',
+    tag: 'Whipped Belgian Chocolate & Fudge',
+    desc: 'Thick blended Belgian dark chocolate, melted Nutella swirl, fresh dairy cream top, chewy dark chocolate fudge brownie chunk, and crunchy chocolate rolled wafer.',
+    badge: 'Real 3D Dessert Shake',
+    prepTime: '8-10 mins',
+    highlight: 'Fresh Fudge Brownie',
+    calories: '490 kcal'
+  }
+];
+
+function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuantity, isStoreOpen }) {
+  const [tilt, setTilt] = useState({ x: 0, y: 0, glareX: 50, glareY: 50 });
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handleMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+
+    setTilt({
+      x: ((y - centerY) / centerY) * -12,
+      y: ((x - centerX) / centerX) * 12,
+      glareX: (x / rect.width) * 100,
+      glareY: (y / rect.height) * 100,
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setIsHovered(false);
+    setTilt({ x: 0, y: 0, glareX: 50, glareY: 50 });
+  };
+
+  const cartItem = cart.find((i) => i.id === item.id);
+  const quantity = cartItem ? cartItem.quantity : 0;
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center py-1">
+      {/* Left: 3D Perspective Interactive Visual (7 cols) */}
+      <div className="lg:col-span-7 flex justify-center perspective-[1200px]">
+        <div
+          onMouseMove={handleMouseMove}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={handleMouseLeave}
+          style={{
+            transform: isHovered
+              ? `perspective(1200px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale3d(1.02, 1.02, 1.02)`
+              : 'perspective(1200px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)',
+            transition: isHovered ? 'transform 0.1s ease-out' : 'transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)',
+            transformStyle: 'preserve-3d'
+          }}
+          className="relative w-full max-w-xl rounded-3xl overflow-hidden bg-gradient-to-br from-[#1c1815] via-[#14110f] to-[#0d0b0a] border border-amber-900/20 p-3.5 sm:p-6 shadow-2xl group select-none"
+        >
+          {/* Dynamic Specular Glare Overlay */}
+          <div
+            className="absolute inset-0 pointer-events-none rounded-3xl transition-opacity duration-300"
+            style={{
+              background: `radial-gradient(circle 350px at ${tilt.glareX}% ${tilt.glareY}%, rgba(251, 191, 36, 0.12), transparent 80%)`,
+              opacity: isHovered ? 1 : 0
+            }}
+          />
+
+          {/* Glowing Accent Ring behind the item */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 rounded-full bg-gradient-to-tr from-amber-500/20 to-rose-600/15 blur-3xl pointer-events-none" />
+
+          {/* Floating 3D Badge */}
+          <div
+            style={{ transform: 'translateZ(30px)' }}
+            className="absolute top-5 left-5 sm:top-6 sm:left-6 z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md border border-amber-500/30 text-[11px] sm:text-xs font-bold text-amber-300 shadow-lg"
+          >
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span>{item.badge}</span>
+          </div>
+
+          {/* Price Tag in 3D Space */}
+          <div
+            style={{ transform: 'translateZ(40px)' }}
+            className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-xs sm:text-sm shadow-warm-amber"
+          >
+            ₹{item.price}
+          </div>
+
+          {/* Photorealistic 3D Image with Depth */}
+          <div
+            style={{ transform: 'translateZ(20px)' }}
+            className="relative aspect-square w-full rounded-2xl overflow-hidden bg-black/60 border border-white/5 shadow-inner"
+          >
+            <img
+              src={item.image}
+              alt={item.name}
+              width={600}
+              height={600}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              draggable={false}
+              className="w-full h-full object-cover object-center filter brightness-100 contrast-105 group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+
+            {/* Bottom Tag */}
+            <div className="absolute bottom-3 sm:bottom-4 left-3 right-3 text-center">
+              <span className="inline-block text-[11px] sm:text-xs font-bold text-stone-200 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
+                {item.tag}
+              </span>
+            </div>
+          </div>
+
+          {/* 3D Interaction Hint */}
+          <div
+            style={{ transform: 'translateZ(25px)' }}
+            className="mt-3 flex items-center justify-between text-[11px] text-stone-400 px-1"
+          >
+            <span className="flex items-center gap-1">
+              <Eye className="w-3.5 h-3.5 text-amber-400" />
+              Swipe or drag to browse • Hover for 3D
+            </span>
+            <span className="text-stone-500 font-mono">
+              {index + 1} / {total}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Right: Dish Specs, Story & Direct Cart Action (5 cols) */}
+      <div className="lg:col-span-5 space-y-5 sm:space-y-6">
+        <div className="space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+            {item.category}
+          </span>
+          <h3 className="font-display font-black text-2xl sm:text-3xl text-white tracking-tight">
+            {item.name}
+          </h3>
+          <p className="text-xs sm:text-sm text-stone-300 leading-relaxed pt-1">
+            {item.desc}
+          </p>
+        </div>
+
+        {/* Quick Metrics */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-1">
+          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
+            <span className="text-[10px] text-stone-400 block">Prep Time</span>
+            <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5">
+              <Clock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+              <span className="truncate">{item.prepTime}</span>
+            </span>
+          </div>
+
+          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
+            <span className="text-[10px] text-stone-400 block">Energy</span>
+            <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5">
+              <Flame className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+              <span className="truncate">{item.calories}</span>
+            </span>
+          </div>
+
+          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
+            <span className="text-[10px] text-stone-400 block">Quality</span>
+            <span className="text-[11px] sm:text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+              <Check className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="truncate">Artisan Fresh</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Special Chef Note */}
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
+          <Utensils className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+          <div className="text-xs">
+            <span className="font-bold text-white">Chef's Signature Touch: </span>
+            <span className="text-stone-300">{item.highlight}</span>
+          </div>
+        </div>
+
+        {/* Cart Controls for Active 3D Item */}
+        <div className="pt-1 flex items-center gap-4">
+          {quantity > 0 ? (
+            <div className="flex items-center gap-3 bg-amber-500/20 border border-amber-500/50 rounded-2xl p-1.5 text-white font-bold">
+              <button
+                onClick={() => updateQuantity(item.id, -1)}
+                className="w-9 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-black flex items-center justify-center transition-colors active:scale-90"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <span className="px-2 text-base font-black w-6 text-center text-amber-300">
+                {quantity}
+              </span>
+              <button
+                onClick={() => updateQuantity(item.id, 1)}
+                className="w-9 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-black flex items-center justify-center transition-colors active:scale-90"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-amber-200 pr-2 font-medium">In your order</span>
+            </div>
+          ) : (
+            <button
+              onClick={() => addToCart(item)}
+              disabled={!isStoreOpen}
+              className={`w-full sm:w-auto justify-center px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-black text-sm flex items-center gap-2.5 transition-all active:scale-95 shadow-warm-amber ${isStoreOpen
+                ? 'bg-gradient-to-r from-amber-500 via-amber-600 to-rose-600 hover:opacity-95 text-white'
+                : 'bg-white/5 text-stone-500 cursor-not-allowed'
+                }`}
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add {item.name.split(' ')[2] || 'Item'} to Order (₹{item.price})</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Real3DShowcase() {
+  const { cart, addToCart, updateQuantity, isStoreOpen } = useCafe();
+  const [activeIdx, setActiveIdx] = useState(0);
+  const showcaseSwiperRef = useRef(null);
+  const canvasRef = useRef(null);
+
+  // Background Three.js Particle Canvas
+  useEffect(() => {
+    const container = canvasRef.current;
+    if (!container) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const particleCount = 65;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const speeds = [];
+
+    const color1 = new THREE.Color(0xf59e0b);
+    const color2 = new THREE.Color(0xe11d48);
+
+    for (let i = 0; i < particleCount; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 10;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 8;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 5;
+
+      const mixed = color1.clone().lerp(color2, Math.random());
+      colors[i * 3] = mixed.r;
+      colors[i * 3 + 1] = mixed.g;
+      colors[i * 3 + 2] = mixed.b;
+
+      speeds.push({
+        y: 0.003 + Math.random() * 0.006,
+        x: (Math.random() - 0.5) * 0.003,
+      });
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+      size: 0.07,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const particles = new THREE.Points(geometry, material);
+    scene.add(particles);
+
+    let animationId;
+    const animate = () => {
+      animationId = requestAnimationFrame(animate);
+      const pos = geometry.attributes.position;
+      for (let i = 0; i < particleCount; i++) {
+        let y = pos.getY(i) + speeds[i].y;
+        let x = pos.getX(i) + speeds[i].x;
+        if (y > 4) y = -4;
+        if (x > 5) x = -5;
+        if (x < -5) x = 5;
+        pos.setY(i, y);
+        pos.setX(i, x);
+      }
+      pos.needsUpdate = true;
+      particles.rotation.y += 0.001;
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const handleResize = () => {
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(animationId);
+      if (renderer.domElement && container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  return (
+    <section className="relative py-10 sm:py-14 px-4 sm:px-6 max-w-7xl mx-auto overflow-hidden">
+      {/* Background Subtle Three.js Atmosphere */}
+      <div ref={canvasRef} className="absolute inset-0 pointer-events-none -z-10" />
+
+      {/* Section Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Interactive 3D Experience</span>
+          </div>
+          <h2 className="font-display font-black text-2xl sm:text-4xl text-white tracking-tight">
+            Real 3D Signature Creations
+          </h2>
+          <p className="text-xs sm:text-sm text-stone-400 mt-1 max-w-xl">
+            Swipe or drag through our bestselling dishes in realistic 3D perspective.
+          </p>
+        </div>
+
+        {/* 3D Item Selectors (Swiper FreeMode Tabs) */}
+        <div className="w-full md:w-auto max-w-full">
+          <Swiper
+            modules={[FreeMode, Mousewheel]}
+            slidesPerView="auto"
+            spaceBetween={8}
+            freeMode={true}
+            grabCursor={true}
+            simulateTouch={true}
+            mousewheel={{ enabled: true, forceToAxis: true, releaseOnEdges: true }}
+            className="py-1"
+          >
+            {REAL_3D_ITEMS.map((item, idx) => (
+              <SwiperSlide key={item.id} className="!w-auto">
+                <button
+                  type="button"
+                  onClick={() => showcaseSwiperRef.current?.slideToLoop(idx)}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${activeIdx === idx
+                    ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-warm-amber'
+                    : 'bg-white/5 hover:bg-white/10 text-stone-400 hover:text-white border border-white/5'
+                    }`}
+                >
+                  <span>{item.name.split(' ')[2] || item.name.split(' ')[0]}</span>
+                </button>
+              </SwiperSlide>
+            ))}
+          </Swiper>
+        </div>
+      </div>
+
+      {/* Main 3D Showcase Swiper (Loop Drag-Wrap + Laptop Touchpad Swipe Enabled) */}
+      <Swiper
+        modules={[Mousewheel]}
+        loop={true}
+        grabCursor={true}
+        simulateTouch={true}
+        touchStartPreventDefault={false}
+        mousewheel={{ enabled: true, forceToAxis: true, releaseOnEdges: true, thresholdDelta: 15, thresholdTime: 250 }}
+        spaceBetween={24}
+        speed={550}
+        onSwiper={(swiper) => {
+          showcaseSwiperRef.current = swiper;
+        }}
+        onSlideChange={(swiper) => setActiveIdx(swiper.realIndex)}
+      >
+        {REAL_3D_ITEMS.map((item, idx) => (
+          <SwiperSlide key={item.id}>
+            <ShowcaseSlideContent
+              item={item}
+              index={idx}
+              total={REAL_3D_ITEMS.length}
+              cart={cart}
+              addToCart={addToCart}
+              updateQuantity={updateQuantity}
+              isStoreOpen={isStoreOpen}
+            />
+          </SwiperSlide>
+        ))}
+      </Swiper>
+    </section>
+  );
+}
