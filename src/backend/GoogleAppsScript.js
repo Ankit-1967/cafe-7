@@ -170,8 +170,6 @@ function doGet(e) {
     delete settingsMap["fcm_client_email"];
     delete settingsMap["fcm_private_key"];
     delete settingsMap["admin_fcm_tokens"];
-    delete settingsMap["callmebot_api_key_1"];
-    delete settingsMap["callmebot_api_key_2"];
 
     const serializeSafeOrder_ = function (match) {
       const orderType = String(match.order_type || "TAKEAWAY").toUpperCase();
@@ -292,7 +290,7 @@ function doGet(e) {
 }
 
 /**
- * Handle HTTP POST Requests: Receives New Orders, Logs to Sheet & Dispatches WhatsApp
+ * Handle HTTP POST Requests: Receives New Orders, Logs to Sheet & Triggers Admin Push
  */
 function doPost(e) {
   try {
@@ -418,8 +416,7 @@ function doPost(e) {
       "NEW"
     ]);
 
-    // Send WhatsApp notification & closed-app Chrome Web Push (FCM HTTP v1) to Admin phones
-    sendWhatsAppAlert(data, paymentStatus);
+    // Send closed-app Chrome Web Push (FCM HTTP v1) to Admin phones
     sendAdminFcmPush_(data, postSettingsMap, ss.getSheetByName(SHEET_SETTINGS));
 
     return ContentService.createTextOutput(JSON.stringify({
@@ -433,69 +430,6 @@ function doPost(e) {
       status: "error",
       message: err.toString()
     })).setMimeType(ContentService.MimeType.JSON);
-  }
-}
-
-function formatWaPhone_(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (!digits) return "";
-  return digits.length === 10 ? "91" + digits : digits;
-}
-
-/**
- * Send WhatsApp Alert using CallMeBot API
- */
-function sendWhatsAppAlert(order, paymentStatus) {
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const settingsSheet = ss.getSheetByName(SHEET_SETTINGS);
-    const settings = getSettingsMap(settingsSheet);
-
-    const phone1 = formatWaPhone_(settings["whatsapp_phone_1"] || "919805505619");
-    const key1 = String(settings["callmebot_api_key_1"] || "").trim();
-
-    const phone2 = formatWaPhone_(settings["whatsapp_phone_2"] || "");
-    const key2 = String(settings["callmebot_api_key_2"] || "").trim();
-
-    const isFlagged = paymentStatus === "TAMPER_FLAGGED";
-    const header = isFlagged
-      ? "🚨 *CAFE 7 - TAMPER / VERIFY ALERT!*"
-      : "🛎️ *CAFE 7 - NEW ORDER RECEIVED!*";
-
-    const message =
-      header + "\n" +
-      "━━━━━━━━━━━━━━━━━━━\n" +
-      "🆔 *Order ID:* " + (order.id || "N/A") + "\n" +
-      "📍 *Type:* " + (order.orderType || "DINE_IN") + " (" + (order.tableOrAddress || "Counter") + ")\n" +
-      "👤 *Customer:* " + (order.customerName || "Customer") + " (" + (order.customerPhone || "N/A") + ")\n" +
-      "🛒 *Items:*\n" + (order.itemsSummary || "") + "\n" +
-      "━━━━━━━━━━━━━━━━━━━\n" +
-      "💵 *Total Bill:* ₹" + (order.totalAmount || 0) + "\n" +
-      "💳 *Payment:* " + paymentStatus + "\n" +
-      (/^\d{12}$/.test(String(order.upiUtr || "")) ? "🔑 *Bank UTR:* `" + order.upiUtr + "`\n" : "") +
-      "━━━━━━━━━━━━━━━━━━━\n" +
-      (isFlagged ? "⚠️ *DO NOT COOK: Verify money received in UPI App first!*" : "👨‍🍳 *Kitchen: Prepare order now!*");
-
-    const targets = [
-      { phone: phone1, key: key1 },
-      { phone: phone2, key: key2 }
-    ];
-
-    targets.forEach(function (target) {
-      if (target.phone && target.key) {
-        try {
-          const url = "https://api.callmebot.com/whatsapp.php?phone=" + target.phone +
-            "&text=" + encodeURIComponent(message) +
-            "&apikey=" + target.key;
-          UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-        } catch (e) {
-          Logger.log("WhatsApp dispatch error: " + e);
-        }
-      }
-    });
-
-  } catch (err) {
-    Logger.log("sendWhatsAppAlert outer error: " + err);
   }
 }
 
@@ -885,8 +819,6 @@ function setupCafeSevenSheets() {
   settings.appendRow(["upi_name", "Cafe Seven"]);
   settings.appendRow(["whatsapp_phone_1", "919805505619"]);
   settings.appendRow(["whatsapp_phone_2", "917018654530"]);
-  settings.appendRow(["callmebot_api_key_1", "123456"]);
-  settings.appendRow(["callmebot_api_key_2", "654321"]);
   settings.appendRow(["admin_password", "cafe7admin"]);
   settings.appendRow(["order_retention_days", DEFAULT_ORDER_RETENTION_DAYS]);
 

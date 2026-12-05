@@ -103,7 +103,7 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     recordOrder(newOrder);
     clearCart();
 
-    // 2. Dispatch to live Google Sheet (which appends row to Orders tab & sends CallMeBot WhatsApp alert)
+    // 2. Dispatch to live Google Sheet (appends order row & triggers Admin Chrome push)
     try {
       await submitOrderToSheet(newOrder);
     } catch (err) {

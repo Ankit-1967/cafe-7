@@ -138,10 +138,10 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
           </div>
         </div>
 
-        {/* Dual WhatsApp Notification Badge */}
+        {/* Live Kitchen Alert Confirmation Badge */}
         <div className="bg-[#ff2e55]/10 border border-[#ff2e55]/20 rounded-xl p-2.5 mb-5 flex items-center justify-center gap-2 text-xs text-rose-300">
           <ShieldCheck className="w-4 h-4 text-[#ff2e55]" />
-          <span>Automated alerts dispatched to Cafe staff numbers.</span>
+          <span>Order sent live to Cafe 7 Kitchen &amp; Admin alerts.</span>
         </div>
 
         {/* Actions */}
