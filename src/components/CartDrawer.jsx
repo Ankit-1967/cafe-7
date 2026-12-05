@@ -65,6 +65,37 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
 
   const recentOrders = clientOrders.slice(0, 3);
+  const activeOrderIdsKey = recentOrders
+    .filter((o) => {
+      const st = String(o?.orderStatus || 'NEW').trim().toUpperCase();
+      return st !== 'COMPLETED' && st !== 'CANCELLED' && st !== 'REJECTED';
+    })
+    .map((o) => o.id)
+    .join(',');
+
+  // Auto-update status every 10 seconds while Cart is open and an order is still active
+  useEffect(() => {
+    if (!isOpen || !activeOrderIdsKey) return;
+    const ids = activeOrderIdsKey.split(',').filter(Boolean);
+    if (ids.length === 0) return;
+
+    let cancelled = false;
+    const checkNow = async (silent = false) => {
+      if (!silent && !cancelled) setIsRefreshingOrders(true);
+      await fetchTrackOrdersBatch(ids);
+      if (!silent && !cancelled) setIsRefreshingOrders(false);
+    };
+
+    checkNow(false);
+    const timer = setInterval(() => {
+      checkNow(true);
+    }, 10000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isOpen, activeOrderIdsKey, fetchTrackOrdersBatch]);
 
   // Smooth slide-in & slide-out animation lifecycle
   useEffect(() => {

@@ -134,9 +134,8 @@ function CafeMain() {
 
       {/* FOOTER */}
       <footer
-        className={`bg-[#120f0d] border-t border-amber-900/20 mt-16 pt-12 ${
-          totalCartCount > 0 ? 'pb-24 sm:pb-12' : 'pb-12'
-        }`}
+        className={`bg-[#120f0d] border-t border-amber-900/20 mt-16 pt-12 ${totalCartCount > 0 ? 'pb-24 sm:pb-12' : 'pb-12'
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
