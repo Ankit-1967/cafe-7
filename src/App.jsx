@@ -8,7 +8,9 @@ import CafeSplashLoader from './components/CafeSplashLoader';
 import {
   MapPin,
   ExternalLink,
-  ChefHat
+  ChefHat,
+  ShoppingBag,
+  ArrowRight
 } from 'lucide-react';
 
 // Lazy-load heavy 3D engine (Three.js) and modals so initial mobile paint stays ultra-fast
@@ -26,7 +28,8 @@ const checkIsAdminUrl = () => {
 };
 
 function CafeMain() {
-  const { settings, isInitialLoading } = useCafe();
+  const { settings, isInitialLoading, cart, totalAmount } = useCafe();
+  const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const [isAdminRoute, setIsAdminRoute] = useState(checkIsAdminUrl);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hasOpenedCart, setHasOpenedCart] = useState(false);
@@ -130,7 +133,11 @@ function CafeMain() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-[#120f0d] border-t border-amber-900/20 mt-16 py-12">
+      <footer
+        className={`bg-[#120f0d] border-t border-amber-900/20 mt-16 pt-12 ${
+          totalCartCount > 0 ? 'pb-24 sm:pb-12' : 'pb-12'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
             {/* Brand Col */}
@@ -212,6 +219,33 @@ function CafeMain() {
           </div>
         </div>
       </footer>
+
+      {/* Floating Bottom Cart Bar when items are in Cart */}
+      {totalCartCount > 0 && !isCartOpen && !isPaymentOpen && !confirmedOrder && !isInitialLoading && (
+        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 sm:left-auto z-30 pointer-events-none flex justify-center sm:justify-end">
+          <button
+            type="button"
+            onClick={openCart}
+            className="pointer-events-auto w-full max-w-md sm:w-auto sm:min-w-[290px] px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-rose-600 text-white shadow-2xl shadow-amber-950/60 border border-amber-300/30 flex items-center justify-between gap-4 hover:brightness-110 active:scale-[0.98] transition-all"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-black/25 flex items-center justify-center">
+                <ShoppingBag className="w-4 h-4 text-white" />
+              </div>
+              <div className="text-left leading-tight">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+                  {totalCartCount} {totalCartCount === 1 ? 'Item' : 'Items'} Added
+                </p>
+                <p className="text-sm font-black text-white">₹{totalAmount}</p>
+              </div>
+            </div>
+            <span className="px-3 py-1.5 rounded-xl bg-black/30 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap">
+              <span>View Cart</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Lazy Modals & Drawers */}
       <Suspense fallback={null}>

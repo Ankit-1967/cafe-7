@@ -254,7 +254,6 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
               >
                 <Plus className="w-4 h-4" />
               </button>
-              <span className="text-xs text-amber-200 pr-2 font-medium">In your order</span>
             </div>
           ) : (
             <button
