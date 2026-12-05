@@ -120,6 +120,8 @@ export function CafeProvider({ children }) {
   const [lastSyncedTime, setLastSyncedTime] = useState(() => {
     return localStorage.getItem('cafe7_last_synced') || null;
   });
+  const [fcmConfig, setFcmConfig] = useState(null);
+  const [fcmServerReady, setFcmServerReady] = useState(false);
 
   // Save changes to localStorage
   useEffect(() => {
@@ -918,6 +920,9 @@ export function CafeProvider({ children }) {
         }));
       }
 
+      setFcmConfig(data.fcmConfig || null);
+      setFcmServerReady(Boolean(data.fcmServerReady));
+
       return { success: true, fromSheet: true, count: sheetOrders.length };
     } catch (err) {
       console.warn('Admin live poll error:', err);
@@ -996,6 +1001,12 @@ export function CafeProvider({ children }) {
     }
   };
 
+  // Register Admin PWA Web Push token in Google Sheet Settings so new orders notify closed phones
+  const saveAdminPushToken = async (fcmToken, adminPass) => {
+    if (!fcmToken || !adminPass) return { success: false };
+    return postAdminAction({ action: 'SAVE_ADMIN_PUSH_TOKEN', fcmToken, adminPass });
+  };
+
   return (
     <CafeContext.Provider
       value={{
@@ -1049,6 +1060,9 @@ export function CafeProvider({ children }) {
         updateOrderStatus,
         updatePaymentStatus,
         toggleStoreOpenRemote,
+        fcmConfig,
+        fcmServerReady,
+        saveAdminPushToken,
       }}
     >
       {children}

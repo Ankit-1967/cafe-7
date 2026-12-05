@@ -73,3 +73,84 @@ export async function showNewOrderNotification(order) {
     return false;
   }
 }
+
+let unsubscribeFcmOnMessage = null;
+
+/**
+ * Subscribe this device's Chrome PWA service worker to Firebase Cloud Messaging
+ * so new order alerts arrive even when the admin app and Chrome are closed.
+ * Dynamically imports firebase so the customer storefront bundle adds 0 KB.
+ */
+export async function subscribeAdminFcmPush(fcmConfig, onForegroundMessage) {
+  if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
+    return { success: false, error: 'Push notifications are not supported on this browser.' };
+  }
+  if (Notification.permission !== 'granted') {
+    return { success: false, error: 'Notification permission not granted yet.' };
+  }
+  if (
+    !fcmConfig ||
+    !fcmConfig.apiKey ||
+    !fcmConfig.projectId ||
+    !fcmConfig.messagingSenderId ||
+    !fcmConfig.appId ||
+    !fcmConfig.vapidKey
+  ) {
+    return { success: false, error: 'Firebase Web Push keys are not configured in Sheet Settings yet.' };
+  }
+
+  try {
+    const reg = (await registerAdminServiceWorker()) || (await navigator.serviceWorker.ready);
+    if (!reg) {
+      return { success: false, error: 'Admin Service Worker could not be registered.' };
+    }
+
+    const [{ getApps, initializeApp }, { getMessaging, getToken, onMessage, isSupported }] =
+      await Promise.all([import('firebase/app'), import('firebase/messaging')]);
+
+    const supported = await isSupported().catch(() => true);
+    if (!supported) {
+      return { success: false, error: 'Browser does not support Web Push messaging.' };
+    }
+
+    const appName = 'cafe7-admin-push';
+    const existingApp = getApps().find((a) => a.name === appName);
+    const app =
+      existingApp ||
+      initializeApp(
+        {
+          apiKey: fcmConfig.apiKey,
+          projectId: fcmConfig.projectId,
+          messagingSenderId: fcmConfig.messagingSenderId,
+          appId: fcmConfig.appId,
+        },
+        appName
+      );
+
+    const messaging = getMessaging(app);
+    const token = await getToken(messaging, {
+      vapidKey: fcmConfig.vapidKey,
+      serviceWorkerRegistration: reg,
+    });
+
+    if (!token) {
+      return { success: false, error: 'Browser did not issue a push token.' };
+    }
+
+    if (typeof onForegroundMessage === 'function') {
+      if (unsubscribeFcmOnMessage) {
+        try {
+          unsubscribeFcmOnMessage();
+        } catch (_) {}
+      }
+      unsubscribeFcmOnMessage = onMessage(messaging, (payload) => {
+        onForegroundMessage(payload);
+      });
+    }
+
+    return { success: true, token };
+  } catch (err) {
+    console.warn('FCM push subscription error:', err);
+    return { success: false, error: err?.message || 'Could not enable background push.' };
+  }
+}

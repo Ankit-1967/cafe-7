@@ -148,10 +148,30 @@ function doGet(e) {
     // 3. Fetch Banners
     const bannersData = getRowsAsObjects(bannersSheet);
 
-    // 4. Fetch Settings (always strip admin_password before sending publicly)
+    // 4. Fetch Settings (always strip sensitive server/auth keys before sending)
     const settingsMap = getSettingsMap(settingsSheet);
     const expectedPass = String(settingsMap["admin_password"] || "cafe7admin");
+    const fcmConfig =
+      settingsMap["fcm_api_key"] &&
+        settingsMap["fcm_project_id"] &&
+        settingsMap["fcm_messaging_sender_id"] &&
+        settingsMap["fcm_app_id"] &&
+        settingsMap["fcm_vapid_key"]
+        ? {
+          apiKey: String(settingsMap["fcm_api_key"]).trim(),
+          projectId: String(settingsMap["fcm_project_id"]).trim(),
+          messagingSenderId: String(settingsMap["fcm_messaging_sender_id"]).trim(),
+          appId: String(settingsMap["fcm_app_id"]).trim(),
+          vapidKey: String(settingsMap["fcm_vapid_key"]).trim(),
+        }
+        : null;
+
     delete settingsMap["admin_password"];
+    delete settingsMap["fcm_client_email"];
+    delete settingsMap["fcm_private_key"];
+    delete settingsMap["admin_fcm_tokens"];
+    delete settingsMap["callmebot_api_key_1"];
+    delete settingsMap["callmebot_api_key_2"];
 
     const serializeSafeOrder_ = function (match) {
       const orderType = String(match.order_type || "TAKEAWAY").toUpperCase();
@@ -230,6 +250,8 @@ function doGet(e) {
         status: "success",
         authorized: true,
         settings: settingsMap,
+        fcmConfig: fcmConfig,
+        fcmServerReady: Boolean(fcmConfig && settingsSheet && getSettingsMap(settingsSheet)["fcm_client_email"] && getSettingsMap(settingsSheet)["fcm_private_key"]),
         orders: ordersData
       })).setMimeType(ContentService.MimeType.JSON);
     }
@@ -277,8 +299,13 @@ function doPost(e) {
     const data = JSON.parse(e.postData.contents);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // Handle Admin Panel Actions (Status Update, Payment Verification, Store Toggle)
-    if (data.action === "UPDATE_ORDER_STATUS" || data.action === "UPDATE_PAYMENT_STATUS" || data.action === "TOGGLE_STORE") {
+    // Handle Admin Panel Actions (Status Update, Payment Verification, Store Toggle, Push Registration)
+    if (
+      data.action === "UPDATE_ORDER_STATUS" ||
+      data.action === "UPDATE_PAYMENT_STATUS" ||
+      data.action === "TOGGLE_STORE" ||
+      data.action === "SAVE_ADMIN_PUSH_TOKEN"
+    ) {
       const settingsSheet = ss.getSheetByName(SHEET_SETTINGS);
       const settingsMap = getSettingsMap(settingsSheet);
       const expectedPass = String(settingsMap["admin_password"] || "cafe7admin");
@@ -287,6 +314,24 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify({
           status: "unauthorized",
           message: "Invalid admin password"
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      if (data.action === "SAVE_ADMIN_PUSH_TOKEN" && settingsSheet) {
+        const token = String(data.fcmToken || "").trim();
+        if (!token) {
+          return ContentService.createTextOutput(JSON.stringify({
+            status: "error",
+            message: "Missing FCM token"
+          })).setMimeType(ContentService.MimeType.JSON);
+        }
+        const existingRaw = String(settingsMap["admin_fcm_tokens"] || "");
+        const existingList = existingRaw.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+        const deduped = [token].concat(existingList.filter(function (t) { return t !== token; })).slice(0, 10);
+        upsertSettingRow_(settingsSheet, "admin_fcm_tokens", deduped.join(","));
+        return ContentService.createTextOutput(JSON.stringify({
+          status: "success",
+          tokenCount: deduped.length
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
@@ -373,8 +418,9 @@ function doPost(e) {
       "NEW"
     ]);
 
-    // Send WhatsApp notification to owner & counter
+    // Send WhatsApp notification & closed-app Chrome Web Push (FCM HTTP v1) to Admin phones
     sendWhatsAppAlert(data, paymentStatus);
+    sendAdminFcmPush_(data, postSettingsMap, ss.getSheetByName(SHEET_SETTINGS));
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "success",
@@ -450,6 +496,137 @@ function sendWhatsAppAlert(order, paymentStatus) {
 
   } catch (err) {
     Logger.log("sendWhatsAppAlert outer error: " + err);
+  }
+}
+
+/**
+ * Upsert a key/value setting row safely in the Settings sheet
+ */
+function upsertSettingRow_(settingsSheet, key, value) {
+  if (!settingsSheet || !key) return;
+  const rows = settingsSheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || "").trim() === String(key).trim()) {
+      settingsSheet.getRange(i + 1, 2).setValue(value);
+      return;
+    }
+  }
+  settingsSheet.appendRow([key, value]);
+}
+
+function getFcmAccessToken_(clientEmail, privateKeyRaw) {
+  if (!clientEmail || !privateKeyRaw) return null;
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get("cafe7_fcm_oauth_token");
+  if (cached) return cached;
+
+  const privateKey = String(privateKeyRaw).replace(/\\n/g, "\n").trim();
+  const nowSec = Math.floor(Date.now() / 1000);
+  const headerB64 = Utilities.base64EncodeWebSafe(JSON.stringify({ alg: "RS256", typ: "JWT" })).replace(/=+$/, "");
+  const claimB64 = Utilities.base64EncodeWebSafe(JSON.stringify({
+    iss: clientEmail,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: nowSec,
+    exp: nowSec + 3600,
+  })).replace(/=+$/, "");
+
+  const unsignedJwt = headerB64 + "." + claimB64;
+  const sigBytes = Utilities.computeRsaSha256Signature(unsignedJwt, privateKey);
+  const sigB64 = Utilities.base64EncodeWebSafe(sigBytes).replace(/=+$/, "");
+  const assertion = unsignedJwt + "." + sigB64;
+
+  const tokenResp = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
+    method: "post",
+    contentType: "application/x-www-form-urlencoded",
+    payload: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + encodeURIComponent(assertion),
+    muteHttpExceptions: true,
+  });
+
+  if (tokenResp.getResponseCode() !== 200) {
+    Logger.log("FCM OAuth error: " + tokenResp.getContentText());
+    return null;
+  }
+
+  const parsed = JSON.parse(tokenResp.getContentText());
+  if (parsed && parsed.access_token) {
+    cache.put("cafe7_fcm_oauth_token", parsed.access_token, 3000);
+    return parsed.access_token;
+  }
+  return null;
+}
+
+/**
+ * Send Web Push Notification via Firebase Cloud Messaging HTTP v1 so Chrome PWA alerts even when closed
+ */
+function sendAdminFcmPush_(order, settingsMap, settingsSheet) {
+  try {
+    const projectId = String(settingsMap["fcm_project_id"] || "").trim();
+    const clientEmail = String(settingsMap["fcm_client_email"] || "").trim();
+    const privateKeyRaw = String(settingsMap["fcm_private_key"] || "").trim();
+    const tokensRaw = String(settingsMap["admin_fcm_tokens"] || "").trim();
+
+    if (!projectId || !clientEmail || !privateKeyRaw || !tokensRaw) return;
+    const tokens = tokensRaw.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+    if (tokens.length === 0) return;
+
+    const accessToken = getFcmAccessToken_(clientEmail, privateKeyRaw);
+    if (!accessToken) return;
+
+    const endpoint = "https://fcm.googleapis.com/v1/projects/" + projectId + "/messages:send";
+    const orderId = String(order.id || "NEW");
+    const total = Number(order.totalAmount) || 0;
+    const title = "🔔 New Order #" + orderId + " • ₹" + total;
+    const body = String((order.orderType || "Order").replace("_", " ") + " • " + (order.customerName || "Customer") + " — " + (order.itemsSummary || "")).slice(0, 180);
+
+    const validTokens = [];
+    tokens.forEach(function (tok) {
+      const payload = {
+        message: {
+          token: tok,
+          data: {
+            title: title,
+            body: body,
+            orderId: orderId,
+            icon: "./icons/admin-192.png",
+            url: "./?admin=1"
+          },
+          webpush: {
+            headers: {
+              Urgency: "high"
+            },
+            fcm_options: {
+              link: "./?admin=1"
+            }
+          }
+        }
+      };
+
+      const resp = UrlFetchApp.fetch(endpoint, {
+        method: "post",
+        contentType: "application/json",
+        headers: {
+          Authorization: "Bearer " + accessToken
+        },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true,
+      });
+
+      const code = resp.getResponseCode();
+      const text = resp.getContentText();
+      if (code === 200) {
+        validTokens.push(tok);
+      } else if (text.indexOf("UNREGISTERED") === -1 && text.indexOf("NOT_FOUND") === -1) {
+        validTokens.push(tok);
+        Logger.log("FCM push warning (" + code + "): " + text);
+      }
+    });
+
+    if (settingsSheet && validTokens.length !== tokens.length) {
+      upsertSettingRow_(settingsSheet, "admin_fcm_tokens", validTokens.join(","));
+    }
+  } catch (err) {
+    Logger.log("sendAdminFcmPush_ error: " + err);
   }
 }
 

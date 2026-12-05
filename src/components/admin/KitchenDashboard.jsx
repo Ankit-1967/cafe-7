@@ -7,6 +7,7 @@ import {
   requestAdminNotificationPermission,
   isRunningAsInstalledPwa,
   showNewOrderNotification,
+  subscribeAdminFcmPush,
 } from '../../utils/adminNotifications';
 import { parseOrderItems, getOrderPriceBreakdown, getOrderStatusInfo } from '../../utils/orderUtils';
 import {
@@ -30,10 +31,46 @@ import {
   Smartphone,
   Tag,
   Bell,
-  Download
+  Download,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 
-const SESSION_KEY = 'cafe7_admin_pass';
+const ADMIN_PASS_STORAGE_KEY = 'cafe7_admin_pass';
+
+function getSavedAdminPass() {
+  try {
+    const persisted = localStorage.getItem(ADMIN_PASS_STORAGE_KEY);
+    if (persisted) return persisted;
+    const legacySession = sessionStorage.getItem(ADMIN_PASS_STORAGE_KEY);
+    if (legacySession) {
+      localStorage.setItem(ADMIN_PASS_STORAGE_KEY, legacySession);
+      sessionStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
+      return legacySession;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+function saveAdminPass(pass) {
+  try {
+    localStorage.setItem(ADMIN_PASS_STORAGE_KEY, pass);
+    sessionStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function clearSavedAdminPass() {
+  try {
+    localStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
+    sessionStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function KitchenDashboard({ onClose, isStandalonePage = false }) {
   const {
@@ -42,10 +79,13 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     updatePaymentStatus,
     toggleStoreOpenRemote,
     fetchAdminOrders,
+    fcmConfig,
+    fcmServerReady,
+    saveAdminPushToken,
     settings
   } = useCafe();
 
-  const [adminPass, setAdminPass] = useState(() => sessionStorage.getItem(SESSION_KEY) || '');
+  const [adminPass, setAdminPass] = useState(() => getSavedAdminPass());
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [passInput, setPassInput] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -61,8 +101,12 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   const [notifPerm, setNotifPerm] = useState(getNotificationPermissionState);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [isInstalledPwa, setIsInstalledPwa] = useState(isRunningAsInstalledPwa);
+  const [pushStatus, setPushStatus] = useState('idle'); // 'idle' | 'registering' | 'active' | 'needs_config' | 'error'
+  const [pushError, setPushError] = useState('');
+  const [showPushGuide, setShowPushGuide] = useState(false);
   const isPollingRef = useRef(false);
   const notifiedOrderIdsRef = useRef(new Set());
+  const lastSavedPushTokenRef = useRef('');
 
   // Register Admin PWA service worker & capture mobile install prompt
   useEffect(() => {
@@ -90,9 +134,9 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     try {
       const res = await fetchAdminOrders(passToUse);
       if (res.unauthorized) {
-        sessionStorage.removeItem(SESSION_KEY);
+        clearSavedAdminPass();
         setIsAuthenticated(false);
-        setAuthError('Session expired or password changed in Google Sheet.');
+        setAuthError('Password changed in Google Sheet Settings. Please enter the updated password.');
         return res;
       }
       if (res.success) {
@@ -106,9 +150,9 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     }
   }, [fetchAdminOrders]);
 
-  // Auto-verify saved session password on mount
+  // Auto-verify saved persistent admin login on mount
   useEffect(() => {
-    const saved = sessionStorage.getItem(SESSION_KEY);
+    const saved = getSavedAdminPass();
     if (saved) {
       setIsVerifying(true);
       runPoll(saved).then((res) => {
@@ -120,6 +164,55 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
       });
     }
   }, [runPoll]);
+
+  // Ensure Web Audio unlocks on first touch when auto-logged in without pressing Unlock
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const unlockOnGesture = () => {
+      kitchenAlert.init();
+      window.removeEventListener('pointerdown', unlockOnGesture);
+    };
+    window.addEventListener('pointerdown', unlockOnGesture, { passive: true });
+    return () => window.removeEventListener('pointerdown', unlockOnGesture);
+  }, [isAuthenticated]);
+
+  // Register closed-app Chrome Web Push (FCM) token once unlocked & notifications granted
+  useEffect(() => {
+    if (!isAuthenticated || !adminPass || notifPerm !== 'granted') return;
+
+    if (!fcmConfig || !fcmConfig.vapidKey) {
+      setPushStatus('needs_config');
+      setPushError('');
+      return;
+    }
+
+    let cancelled = false;
+    setPushStatus((prev) => (prev === 'active' ? prev : 'registering'));
+
+    subscribeAdminFcmPush(fcmConfig, () => runPoll(adminPass)).then(async (res) => {
+      if (cancelled) return;
+      if (!res.success || !res.token) {
+        setPushStatus('error');
+        setPushError(res.error || 'Could not enable background push.');
+        return;
+      }
+
+      if (lastSavedPushTokenRef.current !== res.token) {
+        const savedRes = await saveAdminPushToken(res.token, adminPass);
+        if (cancelled) return;
+        if (savedRes && savedRes.success) {
+          lastSavedPushTokenRef.current = res.token;
+        }
+      }
+
+      setPushError('');
+      setPushStatus(fcmServerReady ? 'active' : 'needs_config');
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, adminPass, notifPerm, fcmConfig, fcmServerReady, runPoll, saveAdminPushToken]);
 
   // Continuous 15-second live polling while Admin Panel is open & unlocked
   useEffect(() => {
@@ -211,7 +304,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     }
 
     if (res.success) {
-      sessionStorage.setItem(SESSION_KEY, passInput.trim());
+      saveAdminPass(passInput.trim());
       setAdminPass(passInput.trim());
       setIsAuthenticated(true);
       setPassInput('');
@@ -224,7 +317,9 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   const handleLogout = () => {
     kitchenAlert.stopAlert();
     kitchenAlert.releaseWakeLock();
-    sessionStorage.removeItem(SESSION_KEY);
+    clearSavedAdminPass();
+    lastSavedPushTokenRef.current = '';
+    setPushStatus('idle');
     setAdminPass('');
     setIsAuthenticated(false);
   };
@@ -448,46 +543,89 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
 
       {/* Main Terminal View */}
       <div className="max-w-7xl mx-auto p-3.5 sm:p-6 space-y-4">
-        {/* Mobile App Install & OS Notification Quick Setup */}
-        {(!isInstalledPwa || notifPerm !== 'granted') && (
-          <div className="p-3 rounded-2xl bg-[#14110f] border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <Smartphone className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="font-bold text-white">
-                  {isInstalledPwa ? 'Enable Mobile Order Notifications' : 'Install Cafe 7 Admin on Phone'}
-                </p>
-                <p className="text-[11px] text-stone-400">
-                  {installPromptEvent
-                    ? 'Add app icon to home screen & get instant order alerts.'
-                    : isInstalledPwa
-                      ? 'Allow browser notifications so new orders pop up with sound.'
-                      : 'In Chrome tap ⋮ → "Install app" (iOS Safari: Share → Add to Home Screen).'}
-                </p>
+        {/* Mobile App Install, Closed-App Chrome Push & OS Notification Quick Setup */}
+        {(!isInstalledPwa || notifPerm !== 'granted' || pushStatus !== 'active') && (
+          <div className="p-3 rounded-2xl bg-[#14110f] border border-amber-500/30 space-y-2.5 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Smartphone className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-bold text-white">
+                    {!isInstalledPwa
+                      ? 'Install Cafe 7 Admin on Phone'
+                      : notifPerm !== 'granted'
+                        ? 'Enable Chrome Order Notifications'
+                        : pushStatus === 'needs_config'
+                          ? 'Finish Closed-App Chrome Push Setup (1-Time)'
+                          : pushStatus === 'error'
+                            ? 'Background Push Needs Attention'
+                            : 'Activating Closed-App Chrome Push...'}
+                  </p>
+                  <p className="text-[11px] text-stone-400">
+                    {installPromptEvent && !isInstalledPwa
+                      ? 'Add app icon to home screen & get instant order alerts.'
+                      : !isInstalledPwa
+                        ? 'In Chrome tap ⋮ → "Install app" (iOS Safari: Share → Add to Home Screen).'
+                        : notifPerm !== 'granted'
+                          ? 'Tap Enable Alerts so orders pop up on your phone even when screen is off.'
+                          : pushStatus === 'needs_config'
+                            ? 'Add free Firebase Cloud Messaging keys in Google Sheet Settings to wake Chrome when app is closed.'
+                            : pushStatus === 'error'
+                              ? pushError || 'Tap Enable Alerts or refresh to retry closed-app push.'
+                              : 'Linking this phone to Google Sheet closed-app notifications...'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
+                  <button
+                    type="button"
+                    onClick={handleEnableNotifications}
+                    className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <Bell className="w-3.5 h-3.5" />
+                    <span>{notifPerm === 'denied' ? 'Alerts Blocked' : 'Enable Alerts'}</span>
+                  </button>
+                )}
+                {notifPerm === 'granted' && pushStatus === 'needs_config' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPushGuide((v) => !v)}
+                    className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <span>{showPushGuide ? 'Hide Keys' : 'Setup Guide'}</span>
+                    {showPushGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+                {!isInstalledPwa && installPromptEvent && (
+                  <button
+                    type="button"
+                    onClick={handleInstallApp}
+                    className="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-warm-amber"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Install App</span>
+                  </button>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
-                <button
-                  type="button"
-                  onClick={handleEnableNotifications}
-                  className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs flex items-center gap-1.5"
-                >
-                  <Bell className="w-3.5 h-3.5" />
-                  <span>{notifPerm === 'denied' ? 'Alerts Blocked' : 'Enable Alerts'}</span>
-                </button>
-              )}
-              {!isInstalledPwa && installPromptEvent && (
-                <button
-                  type="button"
-                  onClick={handleInstallApp}
-                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-warm-amber"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Install App</span>
-                </button>
-              )}
-            </div>
+
+            {showPushGuide && pushStatus === 'needs_config' && (
+              <div className="pt-2 border-t border-amber-500/20 text-[11px] text-stone-300 space-y-1.5">
+                <p className="text-stone-400">
+                  Add these 7 rows to your Google Sheet <strong className="text-white">Settings</strong> tab (Firebase Spark plan is free) and deploy a <strong className="text-white">New version</strong> of <code>GoogleAppsScript.js</code>:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 font-mono text-[10px] text-amber-300 bg-black/40 p-2 rounded-xl border border-white/5">
+                  <span>fcm_api_key</span>
+                  <span>fcm_project_id</span>
+                  <span>fcm_messaging_sender_id</span>
+                  <span>fcm_app_id</span>
+                  <span>fcm_vapid_key</span>
+                  <span>fcm_client_email</span>
+                  <span>fcm_private_key</span>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
