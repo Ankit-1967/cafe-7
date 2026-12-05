@@ -22,8 +22,7 @@ import {
   Navigation,
   PackageCheck,
   RotateCcw,
-  Clock,
-  RefreshCw
+  Clock
 } from 'lucide-react';
 
 export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
@@ -57,7 +56,6 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
   } = useCafe();
 
   const [inputCoupon, setInputCoupon] = useState('');
-  const [isRefreshingOrders, setIsRefreshingOrders] = useState(false);
   const [geoChecking, setGeoChecking] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [formErrors, setFormErrors] = useState({});
@@ -79,22 +77,12 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     const ids = activeOrderIdsKey.split(',').filter(Boolean);
     if (ids.length === 0) return;
 
-    let cancelled = false;
-    const checkNow = async (silent = false) => {
-      if (!silent && !cancelled) setIsRefreshingOrders(true);
-      await fetchTrackOrdersBatch(ids);
-      if (!silent && !cancelled) setIsRefreshingOrders(false);
-    };
-
-    checkNow(false);
+    fetchTrackOrdersBatch(ids);
     const timer = setInterval(() => {
-      checkNow(true);
+      fetchTrackOrdersBatch(ids);
     }, 10000);
 
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
+    return () => clearInterval(timer);
   }, [isOpen, activeOrderIdsKey, fetchTrackOrdersBatch]);
 
   // Smooth slide-in & slide-out animation lifecycle
@@ -271,32 +259,11 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     onProceedToPayment();
   };
 
-  const handleManualRefreshOrders = async () => {
-    if (recentOrders.length === 0) return;
-    setIsRefreshingOrders(true);
-    await fetchTrackOrdersBatch(recentOrders.map((o) => o.id));
-    setIsRefreshingOrders(false);
-  };
-
   const renderTrackAndRecentOrders = () => (
     <div className="bg-[#14110f] rounded-2xl p-3.5 border border-amber-900/25 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <PackageCheck className="w-4 h-4 text-amber-400" />
-          <h3 className="text-xs font-extrabold text-white">Your Recent Orders (Last 3)</h3>
-        </div>
-        {recentOrders.length > 0 && (
-          <button
-            type="button"
-            onClick={handleManualRefreshOrders}
-            disabled={isRefreshingOrders}
-            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1 transition-colors"
-            title="Check latest order status"
-          >
-            <RefreshCw className={`w-2.5 h-2.5 ${isRefreshingOrders ? 'animate-spin' : ''}`} />
-            <span>Check Status</span>
-          </button>
-        )}
+      <div className="flex items-center gap-1.5">
+        <PackageCheck className="w-4 h-4 text-amber-400" />
+        <h3 className="text-xs font-extrabold text-white">Your Recent Orders (Last 3)</h3>
       </div>
 
       {recentOrders.length === 0 ? (
