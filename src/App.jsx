@@ -8,7 +8,7 @@ import CafeSplashLoader from './components/CafeSplashLoader';
 import {
   MapPin,
   ExternalLink,
-  ChefHat,
+  Code2,
   ShoppingBag,
   ArrowRight
 } from 'lucide-react';
@@ -190,31 +190,25 @@ function CafeMain() {
                   View on Google Maps
                 </a>
 
-                <button
-                  type="button"
-                  onClick={openAdminPage}
-                  className="text-xs text-stone-400 hover:text-white flex items-center gap-1.5 text-left py-1"
+                <a
+                  href="https://ankit-thakur-portfolio.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-amber-300 transition-colors py-1"
                 >
-                  <ChefHat className="w-3.5 h-3.5" />
-                  Open Admin Portal (/admin)
-                </button>
+                  <Code2 className="w-3.5 h-3.5 text-amber-500" />
+                  <span>
+                    Developed by{' '}
+                    <strong className="font-semibold text-amber-400 hover:underline">Ankit Thakur</strong>
+                  </span>
+                </a>
               </div>
             </div>
           </div>
 
           <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-stone-400 text-center sm:text-left">
             <p>© {new Date().getFullYear()} Cafe 7 Fast Food, Amb. All rights reserved.</p>
-            <p>
-              Developed by{' '}
-              <a
-                href="https://ankit-thakur-portfolio.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-amber-400 hover:text-amber-300 hover:underline transition-colors"
-              >
-                Ankit Thakur
-              </a>
-            </p>
+            <p>Freshly Prepared • Opp. Maharana Pratap Govt. College, Amb</p>
           </div>
         </div>
       </footer>
