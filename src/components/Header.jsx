@@ -26,6 +26,9 @@ export default function Header({ onOpenCart, onOpenAdmin }) {
     lastScrollYRef.current = window.scrollY || window.pageYOffset || 0;
 
     const handleScroll = () => {
+      // Ignore synthetic scroll events while a modal/drawer locks body position
+      if (document.body.style.position === 'fixed') return;
+
       const currentY = Math.max(0, window.scrollY || window.pageYOffset || 0);
       const diff = currentY - lastScrollYRef.current;
 

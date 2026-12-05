@@ -61,25 +61,76 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
   const [geoChecking, setGeoChecking] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [formErrors, setFormErrors] = useState({});
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isDrawerVisible, setIsDrawerVisible] = useState(false);
 
   const recentOrders = clientOrders.slice(0, 3);
 
-  // Lock page scrolling behind CartDrawer while open
+  // Smooth slide-in & slide-out animation lifecycle
   useEffect(() => {
-    if (!isOpen) return;
+    if (isOpen) {
+      setShouldRender(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setIsDrawerVisible(true);
+        });
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
+    }
 
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-    };
+    setIsDrawerVisible(false);
+    const timer = setTimeout(() => {
+      setShouldRender(false);
+    }, 300);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  // Lock background page scrolling across desktop, Android & iOS while CartDrawer is rendered
+  useEffect(() => {
+    if (!shouldRender) return;
+
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const prevBodyStyle = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+      overscrollBehavior: document.body.style.overscrollBehavior,
+    };
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      document.body.style.overflow = prevBodyStyle.overflow;
+      document.body.style.overscrollBehavior = prevBodyStyle.overscrollBehavior;
+      document.body.style.position = prevBodyStyle.position;
+      document.body.style.top = prevBodyStyle.top;
+      document.body.style.left = prevBodyStyle.left;
+      document.body.style.right = prevBodyStyle.right;
+      document.body.style.width = prevBodyStyle.width;
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    };
+  }, [shouldRender]);
+
+  if (!shouldRender) return null;
 
   const handleOrderModeChange = (mode) => {
     setOrderMode(mode);
@@ -337,17 +388,24 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div
+      className={`fixed inset-0 z-50 flex justify-end overflow-hidden overscroll-none ${isDrawerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity overscroll-none touch-none"
+        className={`fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity duration-300 overscroll-none touch-none ${isDrawerVisible ? 'opacity-100' : 'opacity-0'
+          }`}
         onClick={onClose}
       />
 
       {/* Slide-out Drawer */}
-      <div className="relative w-full max-w-md bg-[#0e0e14] border-l border-amber-900/20 h-full flex flex-col justify-between shadow-2xl z-10 overflow-hidden">
+      <div
+        className={`relative w-full max-w-md bg-[#0e0e14] border-l border-amber-900/20 h-full flex flex-col justify-between shadow-2xl z-10 overflow-hidden overscroll-none transform transition-transform duration-300 ease-out will-change-transform ${isDrawerVisible ? 'translate-x-0' : 'translate-x-full'
+          }`}
+      >
         {/* Drawer Header */}
-        <div className="p-4 border-b border-amber-900/20 flex items-center justify-between bg-[#14110f]">
+        <div className="p-4 border-b border-amber-900/20 flex items-center justify-between bg-[#14110f] touch-none">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-amber-500" />
             <h2 className="font-display font-extrabold text-lg text-white">Your Order Cart</h2>
@@ -364,7 +422,7 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
         </div>
 
         {/* Drawer Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
           {cart.length === 0 ? (
             <div className="space-y-5">
               <div className="py-10 text-center text-stone-500">
@@ -707,6 +765,19 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
             </button>
           </div>
         )}
+
+        {/* Developer Attribution Footer inside Cart */}
+        <div className="px-4 py-2.5 bg-[#0b0908] border-t border-white/5 text-center text-[11px] text-stone-400">
+          Developed by{' '}
+          <a
+            href="https://ankit-thakur-portfolio.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-amber-400 hover:text-amber-300 hover:underline transition-colors"
+          >
+            Ankit Thakur
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ function CafeMain() {
   const { settings, isInitialLoading } = useCafe();
   const [isAdminRoute, setIsAdminRoute] = useState(checkIsAdminUrl);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [hasOpenedCart, setHasOpenedCart] = useState(false);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
@@ -67,6 +68,11 @@ function CafeMain() {
     setIsAdminRoute(false);
   };
 
+  const openCart = () => {
+    setHasOpenedCart(true);
+    setIsCartOpen(true);
+  };
+
   const handleProceedToPayment = () => {
     setIsCartOpen(false);
     setIsPaymentOpen(true);
@@ -79,7 +85,7 @@ function CafeMain() {
 
   const handleViewOrdersInCart = () => {
     setConfirmedOrder(null);
-    setIsCartOpen(true);
+    openCart();
   };
 
   if (isAdminRoute) {
@@ -102,13 +108,13 @@ function CafeMain() {
 
       {/* Top Header */}
       <Header
-        onOpenCart={() => setIsCartOpen(true)}
+        onOpenCart={openCart}
         onOpenAdmin={openAdminPage}
       />
 
       <main className="flex-1">
         {/* HERO BANNER WITH HD AMBIANCE & DYNAMIC OFFER SLIDES */}
-        <HeroBanner onOpenCart={() => setIsCartOpen(true)} />
+        <HeroBanner onOpenCart={openCart} />
 
         {/* REAL 3D SIGNATURE DISHES & INTERACTIVE EXPERIENCE (Code-split Three.js) */}
         <Suspense
@@ -190,16 +196,26 @@ function CafeMain() {
             </div>
           </div>
 
-          <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-400">
+          <div className="pt-6 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-stone-400 text-center sm:text-left">
             <p>© {new Date().getFullYear()} Cafe 7 Fast Food, Amb. All rights reserved.</p>
-            <p>Freshly Prepared • Opp. Maharana Pratap Govt. College, Amb</p>
+            <p>
+              Developed by{' '}
+              <a
+                href="https://ankit-thakur-portfolio.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-amber-400 hover:text-amber-300 hover:underline transition-colors"
+              >
+                Ankit Thakur
+              </a>
+            </p>
           </div>
         </div>
       </footer>
 
       {/* Lazy Modals & Drawers */}
       <Suspense fallback={null}>
-        {isCartOpen && (
+        {hasOpenedCart && (
           <CartDrawer
             isOpen={isCartOpen}
             onClose={() => setIsCartOpen(false)}
