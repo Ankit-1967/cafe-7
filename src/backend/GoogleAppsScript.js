@@ -302,7 +302,8 @@ function doPost(e) {
       data.action === "UPDATE_ORDER_STATUS" ||
       data.action === "UPDATE_PAYMENT_STATUS" ||
       data.action === "TOGGLE_STORE" ||
-      data.action === "SAVE_ADMIN_PUSH_TOKEN"
+      data.action === "SAVE_ADMIN_PUSH_TOKEN" ||
+      data.action === "SAVE_FCM_CONFIG"
     ) {
       const settingsSheet = ss.getSheetByName(SHEET_SETTINGS);
       const settingsMap = getSettingsMap(settingsSheet);
@@ -312,6 +313,34 @@ function doPost(e) {
         return ContentService.createTextOutput(JSON.stringify({
           status: "unauthorized",
           message: "Invalid admin password"
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      if (data.action === "SAVE_FCM_CONFIG" && settingsSheet) {
+        const cfg = data.fcm || {};
+        const pairs = [
+          ["fcm_api_key", String(cfg.apiKey || "").trim()],
+          ["fcm_project_id", String(cfg.projectId || "").trim()],
+          ["fcm_messaging_sender_id", String(cfg.messagingSenderId || "").trim()],
+          ["fcm_app_id", String(cfg.appId || "").trim()],
+          ["fcm_vapid_key", String(cfg.vapidKey || "").trim()],
+          ["fcm_client_email", String(cfg.clientEmail || "").trim()],
+          ["fcm_private_key", String(cfg.privateKey || "").trim()],
+        ];
+        const missing = pairs.filter(function (p) { return !p[1]; }).map(function (p) { return p[0]; });
+        if (missing.length > 0) {
+          return ContentService.createTextOutput(JSON.stringify({
+            status: "error",
+            message: "Missing fields: " + missing.join(", ")
+          })).setMimeType(ContentService.MimeType.JSON);
+        }
+        pairs.forEach(function (p) {
+          upsertSettingRow_(settingsSheet, p[0], p[1]);
+        });
+        CacheService.getScriptCache().remove("cafe7_fcm_oauth_token");
+        return ContentService.createTextOutput(JSON.stringify({
+          status: "success",
+          message: "Saved all 7 Firebase Web Push keys to Settings"
         })).setMimeType(ContentService.MimeType.JSON);
       }
 

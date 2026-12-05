@@ -72,6 +72,21 @@ function clearSavedAdminPass() {
   }
 }
 
+function extractFirebaseWebConfig(rawText) {
+  const text = String(rawText || '');
+  const pick = (key) => {
+    const match = text.match(new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`));
+    return match ? match[1].trim() : '';
+  };
+  const senderMatch = text.match(/["']?messagingSenderId["']?\s*:\s*["']?(\d+)["']?/);
+  return {
+    apiKey: pick('apiKey'),
+    projectId: pick('projectId'),
+    messagingSenderId: senderMatch ? senderMatch[1].trim() : '',
+    appId: pick('appId'),
+  };
+}
+
 export default function KitchenDashboard({ onClose, isStandalonePage = false }) {
   const {
     orders,
@@ -82,6 +97,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     fcmConfig,
     fcmServerReady,
     saveAdminPushToken,
+    saveFcmConfig,
     settings
   } = useCafe();
 
@@ -104,6 +120,12 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   const [pushStatus, setPushStatus] = useState('idle'); // 'idle' | 'registering' | 'active' | 'needs_config' | 'error'
   const [pushError, setPushError] = useState('');
   const [showPushGuide, setShowPushGuide] = useState(false);
+  const [webConfigText, setWebConfigText] = useState('');
+  const [vapidInput, setVapidInput] = useState('');
+  const [serviceAcct, setServiceAcct] = useState(null);
+  const [fcmSaveMsg, setFcmSaveMsg] = useState('');
+  const [isSavingFcm, setIsSavingFcm] = useState(false);
+  const [pushRetryTick, setPushRetryTick] = useState(0);
   const isPollingRef = useRef(false);
   const notifiedOrderIdsRef = useRef(new Set());
   const lastSavedPushTokenRef = useRef('');
@@ -212,7 +234,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, adminPass, notifPerm, fcmConfig, fcmServerReady, runPoll, saveAdminPushToken]);
+  }, [isAuthenticated, adminPass, notifPerm, fcmConfig, fcmServerReady, runPoll, saveAdminPushToken, pushRetryTick]);
 
   // Continuous 15-second live polling while Admin Panel is open & unlocked
   useEffect(() => {
@@ -268,6 +290,72 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     const res = await requestAdminNotificationPermission();
     setNotifPerm(res);
     return res;
+  };
+
+  const handleServiceJsonFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFcmSaveMsg('');
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed.client_email || !parsed.private_key) {
+        setFcmSaveMsg('Wrong JSON file — download it from Firebase Service Accounts -> Generate new private key.');
+        return;
+      }
+      setServiceAcct({
+        clientEmail: String(parsed.client_email).trim(),
+        privateKey: String(parsed.private_key).trim(),
+        projectId: String(parsed.project_id || '').trim(),
+        fileName: file.name,
+      });
+    } catch {
+      setFcmSaveMsg('Could not read JSON file. Please pick the .json file downloaded from Firebase.');
+    }
+  };
+
+  const handleSaveFcmSetup = async () => {
+    setFcmSaveMsg('');
+    const web = extractFirebaseWebConfig(webConfigText);
+    const projectId = web.projectId || serviceAcct?.projectId || '';
+
+    if (!web.apiKey || !projectId || !web.messagingSenderId || !web.appId) {
+      setFcmSaveMsg('Paste the full firebaseConfig { ... } block from Firebase Web App.');
+      return;
+    }
+    if (!vapidInput.trim()) {
+      setFcmSaveMsg('Paste the Web Push certificate (VAPID) key.');
+      return;
+    }
+    if (!serviceAcct?.clientEmail || !serviceAcct?.privateKey) {
+      setFcmSaveMsg('Select the downloaded Firebase Service Account .json file.');
+      return;
+    }
+
+    setIsSavingFcm(true);
+    const res = await saveFcmConfig(
+      {
+        apiKey: web.apiKey,
+        projectId,
+        messagingSenderId: web.messagingSenderId,
+        appId: web.appId,
+        vapidKey: vapidInput.trim(),
+        clientEmail: serviceAcct.clientEmail,
+        privateKey: serviceAcct.privateKey,
+      },
+      adminPass
+    );
+    setIsSavingFcm(false);
+
+    if (res && res.success) {
+      setFcmSaveMsg('');
+      setShowPushGuide(false);
+      await runPoll(adminPass);
+      setPushRetryTick((t) => t + 1);
+    } else {
+      setFcmSaveMsg(
+        res?.message || 'Could not save to Google Sheet. Deploy the new GoogleAppsScript.js version first.'
+      );
+    }
   };
 
   const handleInstallApp = async () => {
@@ -587,14 +675,23 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                     <span>{notifPerm === 'denied' ? 'Alerts Blocked' : 'Enable Alerts'}</span>
                   </button>
                 )}
-                {notifPerm === 'granted' && pushStatus === 'needs_config' && (
+                {notifPerm === 'granted' && (pushStatus === 'needs_config' || pushStatus === 'error') && (
                   <button
                     type="button"
                     onClick={() => setShowPushGuide((v) => !v)}
                     className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs flex items-center gap-1.5"
                   >
-                    <span>{showPushGuide ? 'Hide Keys' : 'Setup Guide'}</span>
+                    <span>{showPushGuide ? 'Hide Setup' : '1-Click Setup'}</span>
                     {showPushGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+                {notifPerm === 'granted' && pushStatus === 'error' && (
+                  <button
+                    type="button"
+                    onClick={() => setPushRetryTick((t) => t + 1)}
+                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs"
+                  >
+                    Retry Push
                   </button>
                 )}
                 {!isInstalledPwa && installPromptEvent && (
@@ -610,19 +707,73 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
               </div>
             </div>
 
-            {showPushGuide && pushStatus === 'needs_config' && (
-              <div className="pt-2 border-t border-amber-500/20 text-[11px] text-stone-300 space-y-1.5">
+            {showPushGuide && (pushStatus === 'needs_config' || pushStatus === 'error') && (
+              <div className="pt-2.5 border-t border-amber-500/20 text-[11px] text-stone-300 space-y-2.5">
                 <p className="text-stone-400">
-                  Add these 7 rows to your Google Sheet <strong className="text-white">Settings</strong> tab (Firebase Spark plan is free) and deploy a <strong className="text-white">New version</strong> of <code>GoogleAppsScript.js</code>:
+                  No need to edit Google Sheet rows manually — paste your Firebase details below once and tap <strong className="text-white">Save to Sheet</strong>:
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 font-mono text-[10px] text-amber-300 bg-black/40 p-2 rounded-xl border border-white/5">
-                  <span>fcm_api_key</span>
-                  <span>fcm_project_id</span>
-                  <span>fcm_messaging_sender_id</span>
-                  <span>fcm_app_id</span>
-                  <span>fcm_vapid_key</span>
-                  <span>fcm_client_email</span>
-                  <span>fcm_private_key</span>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-amber-300 block">
+                    1. Paste Firebase Web App Config (const firebaseConfig = &#123; ... &#125;)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={webConfigText}
+                    onChange={(e) => setWebConfigText(e.target.value)}
+                    placeholder={'Paste full firebaseConfig { apiKey: "...", projectId: "...", messagingSenderId: "...", appId: "..." }'}
+                    className="w-full rounded-xl bg-black/50 border border-white/10 px-3 py-2 text-[11px] font-mono text-white placeholder-stone-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-amber-300 block">
+                      2. Paste VAPID Key (Cloud Messaging → Web Push certificates)
+                    </label>
+                    <input
+                      type="text"
+                      value={vapidInput}
+                      onChange={(e) => setVapidInput(e.target.value)}
+                      placeholder="B..."
+                      className="w-full rounded-xl bg-black/50 border border-white/10 px-3 py-2 text-[11px] font-mono text-white placeholder-stone-500 focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-amber-300 block">
+                      3. Pick Service Account .json File
+                    </label>
+                    <label className="flex items-center justify-between w-full rounded-xl bg-black/50 border border-dashed border-amber-500/40 px-3 py-2 text-[11px] text-stone-200 cursor-pointer hover:border-amber-400">
+                      <span className="truncate">
+                        {serviceAcct ? `✓ ${serviceAcct.fileName}` : 'Choose downloaded .json file...'}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleServiceJsonFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {fcmSaveMsg && (
+                  <p className="text-[11px] text-rose-400 font-semibold">{fcmSaveMsg}</p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-[10px] text-stone-400">
+                    Make sure <code>GoogleAppsScript.js</code> is deployed as a New version first.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSaveFcmSetup}
+                    disabled={isSavingFcm}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-bold text-xs disabled:opacity-60"
+                  >
+                    {isSavingFcm ? 'Saving to Google Sheet...' : 'Save Push Setup to Sheet'}
+                  </button>
                 </div>
               </div>
             )}
