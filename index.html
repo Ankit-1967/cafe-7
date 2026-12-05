@@ -6,6 +6,39 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0d0b0a" />
+  <script>
+    (function () {
+      var p = window.location.pathname.toLowerCase();
+      var q = window.location.search.toLowerCase();
+      var h = window.location.hash.toLowerCase();
+      var isAdmin = /\/admin\/?$/.test(p) || q.indexOf('admin=') !== -1 || q.indexOf('?admin') !== -1 || q.indexOf('&admin') !== -1 || h === '#/admin';
+      if (isAdmin) {
+        var iconEl = document.querySelector('link[rel="icon"]');
+        if (iconEl) iconEl.href = './icons/admin-192.png';
+        var m = document.createElement('link');
+        m.rel = 'manifest';
+        m.href = './manifest-admin.webmanifest';
+        document.head.appendChild(m);
+        var apple = document.createElement('link');
+        apple.rel = 'apple-touch-icon';
+        apple.href = './icons/admin-192.png';
+        document.head.appendChild(apple);
+        var cap = document.createElement('meta');
+        cap.name = 'mobile-web-app-capable';
+        cap.content = 'yes';
+        document.head.appendChild(cap);
+        var iosCap = document.createElement('meta');
+        iosCap.name = 'apple-mobile-web-app-capable';
+        iosCap.content = 'yes';
+        document.head.appendChild(iosCap);
+        var iosTitle = document.createElement('meta');
+        iosTitle.name = 'apple-mobile-web-app-title';
+        iosTitle.content = 'Cafe 7 Admin';
+        document.head.appendChild(iosTitle);
+        document.title = 'Cafe 7 Admin App';
+      }
+    })();
+  </script>
   <meta name="description"
     content="Cafe 7 Fast Food — Opp. Maharana Pratap Govt. College, Amb, HP. Order stone pizzas, burgers, momos, shakes, noodles, pasta & specialty coffee online for takeaway or 3km Amb delivery." />
   <title>Cafe 7 Fast Food | Amb, HP — Burgers, Pizza, Momos &amp; Specialty Coffee</title>

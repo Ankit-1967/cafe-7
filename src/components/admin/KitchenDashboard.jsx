@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useCafe } from '../../context/CafeContext';
 import { kitchenAlert } from '../../utils/audioAlert';
+import {
+  registerAdminServiceWorker,
+  getNotificationPermissionState,
+  requestAdminNotificationPermission,
+  isRunningAsInstalledPwa,
+  showNewOrderNotification,
+} from '../../utils/adminNotifications';
 import { parseOrderItems, getOrderPriceBreakdown, getOrderStatusInfo } from '../../utils/orderUtils';
 import {
   ChefHat,
@@ -14,7 +21,6 @@ import {
   X,
   XCircle,
   ShieldAlert,
-  ArrowRight,
   Lock,
   Eye,
   EyeOff,
@@ -22,7 +28,9 @@ import {
   ShieldCheck,
   Store,
   Smartphone,
-  Tag
+  Tag,
+  Bell,
+  Download
 } from 'lucide-react';
 
 const SESSION_KEY = 'cafe7_admin_pass';
@@ -50,7 +58,30 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [needsRedeployNotice, setNeedsRedeployNotice] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [notifPerm, setNotifPerm] = useState(getNotificationPermissionState);
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [isInstalledPwa, setIsInstalledPwa] = useState(isRunningAsInstalledPwa);
   const isPollingRef = useRef(false);
+  const notifiedOrderIdsRef = useRef(new Set());
+
+  // Register Admin PWA service worker & capture mobile install prompt
+  useEffect(() => {
+    registerAdminServiceWorker();
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const onAppInstalled = () => {
+      setIsInstalledPwa(true);
+      setInstallPromptEvent(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
 
   const runPoll = useCallback(async (passToUse) => {
     if (isPollingRef.current) return { skipped: true };
@@ -114,7 +145,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     };
   }, []);
 
-  // Continuous Phone Ring + Vibration whenever any NEW unaccepted order exists
+  // Continuous Phone Ring + Vibration + Mobile OS Notification whenever NEW unaccepted orders arrive
   useEffect(() => {
     if (!isAuthenticated) {
       kitchenAlert.stopAlert();
@@ -122,15 +153,39 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
       return;
     }
 
-    const hasNewOrders = orders.some((ord) => ord.orderStatus === 'NEW');
-    if (hasNewOrders) {
+    const newOrders = orders.filter((ord) => ord.orderStatus === 'NEW');
+    if (newOrders.length > 0) {
       kitchenAlert.startContinuousAlert();
       setIsAlertRinging(true);
+
+      // Fire native mobile notification once per newly detected NEW order
+      newOrders.forEach((ord) => {
+        if (!notifiedOrderIdsRef.current.has(ord.id)) {
+          notifiedOrderIdsRef.current.add(ord.id);
+          showNewOrderNotification(ord);
+        }
+      });
     } else {
       kitchenAlert.stopAlert();
       setIsAlertRinging(false);
     }
   }, [orders, isAuthenticated]);
+
+  const handleEnableNotifications = async () => {
+    const res = await requestAdminNotificationPermission();
+    setNotifPerm(res);
+    return res;
+  };
+
+  const handleInstallApp = async () => {
+    if (!installPromptEvent) return;
+    installPromptEvent.prompt();
+    const choice = await installPromptEvent.userChoice.catch(() => null);
+    if (choice && choice.outcome === 'accepted') {
+      setIsInstalledPwa(true);
+    }
+    setInstallPromptEvent(null);
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -140,8 +195,11 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
       return;
     }
 
-    // Unlock browser AudioContext directly inside click gesture
+    // Unlock browser AudioContext & request mobile notifications inside user gesture
     kitchenAlert.init();
+    if (getNotificationPermissionState() === 'default') {
+      requestAdminNotificationPermission().then((perm) => setNotifPerm(perm));
+    }
     setIsVerifying(true);
 
     const res = await runPoll(passInput.trim());
@@ -171,8 +229,18 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     setIsAuthenticated(false);
   };
 
-  const handleTestAudio = () => {
+  const handleTestAudio = async () => {
     kitchenAlert.playChime();
+    const perm = notifPerm === 'default' ? await handleEnableNotifications() : notifPerm;
+    if (perm === 'granted') {
+      showNewOrderNotification({
+        id: 'TEST-1',
+        orderType: 'TAKEAWAY',
+        customerName: 'Test Alert',
+        totalAmount: 199,
+        itemsSummary: 'Notification & Phone Ring Test',
+      });
+    }
   };
 
   const handleMute = () => {
@@ -379,7 +447,50 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
       </div>
 
       {/* Main Terminal View */}
-      <div className="max-w-7xl mx-auto p-3.5 sm:p-6 space-y-5">
+      <div className="max-w-7xl mx-auto p-3.5 sm:p-6 space-y-4">
+        {/* Mobile App Install & OS Notification Quick Setup */}
+        {(!isInstalledPwa || notifPerm !== 'granted') && (
+          <div className="p-3 rounded-2xl bg-[#14110f] border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Smartphone className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold text-white">
+                  {isInstalledPwa ? 'Enable Mobile Order Notifications' : 'Install Cafe 7 Admin on Phone'}
+                </p>
+                <p className="text-[11px] text-stone-400">
+                  {installPromptEvent
+                    ? 'Add app icon to home screen & get instant order alerts.'
+                    : isInstalledPwa
+                      ? 'Allow browser notifications so new orders pop up with sound.'
+                      : 'In Chrome tap ⋮ → "Install app" (iOS Safari: Share → Add to Home Screen).'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={handleEnableNotifications}
+                  className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs flex items-center gap-1.5"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  <span>{notifPerm === 'denied' ? 'Alerts Blocked' : 'Enable Alerts'}</span>
+                </button>
+              )}
+              {!isInstalledPwa && installPromptEvent && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-warm-amber"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Install App</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Summary Stats Row */}
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           <div className={`p-3 sm:p-4 rounded-2xl border ${pendingNewCount > 0 ? 'bg-rose-500/15 border-rose-500/50' : 'bg-[#14110f] border-amber-900/25'}`}>
@@ -408,7 +519,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
           <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-2.5">
             <ShieldAlert className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
             <span>
-              <strong>Cross-device live orders notice:</strong> Paste the updated <code>GoogleAppsScript.js</code> and create a <strong>New version</strong> deployment in Apps Script so orders placed on customers&apos; phones appear here every 5 seconds.
+              <strong>Cross-device live orders notice:</strong> Paste the updated <code>GoogleAppsScript.js</code> and create a <strong>New version</strong> deployment in Apps Script so orders placed on customers&apos; phones appear here every 15 seconds.
             </span>
           </div>
         )}
@@ -485,10 +596,10 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                 <div
                   key={ord.id}
                   className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between transition-all ${isNew
-                      ? 'bg-[#1c1012] border-rose-500 shadow-xl shadow-rose-950/40'
-                      : statusInfo.isCancelled
-                        ? 'bg-[#150d0e] border-rose-900/40 opacity-85'
-                        : 'bg-[#14110f] border-amber-900/25'
+                    ? 'bg-[#1c1012] border-rose-500 shadow-xl shadow-rose-950/40'
+                    : statusInfo.isCancelled
+                      ? 'bg-[#150d0e] border-rose-900/40 opacity-85'
+                      : 'bg-[#14110f] border-amber-900/25'
                     }`}
                 >
                   <div>
@@ -501,10 +612,10 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${ord.orderType === 'DINE_IN'
-                                ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                                : ord.orderType === 'DELIVERY'
-                                  ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                              ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                              : ord.orderType === 'DELIVERY'
+                                ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                                : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                               }`}
                           >
                             {ord.orderType.replace('_', ' ')}
@@ -612,10 +723,10 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                     {/* Payment Status Box */}
                     <div
                       className={`rounded-xl p-2.5 border text-xs mb-4 ${isPayVerified
-                          ? 'bg-emerald-500/10 border-emerald-500/30'
-                          : isPayFailed
-                            ? 'bg-rose-500/15 border-rose-500/40'
-                            : 'bg-black/40 border-white/10'
+                        ? 'bg-emerald-500/10 border-emerald-500/30'
+                        : isPayFailed
+                          ? 'bg-rose-500/15 border-rose-500/40'
+                          : 'bg-black/40 border-white/10'
                         }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -629,10 +740,10 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                       <div className="flex items-center justify-between gap-2 mt-1.5">
                         <span
                           className={`text-[10px] font-bold ${isPayVerified
-                              ? 'text-emerald-400'
-                              : isPayFailed
-                                ? 'text-rose-400'
-                                : 'text-amber-300'
+                            ? 'text-emerald-400'
+                            : isPayFailed
+                              ? 'text-rose-400'
+                              : 'text-amber-300'
                             }`}
                         >
                           {isPayVerified
