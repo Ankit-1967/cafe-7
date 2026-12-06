@@ -36,6 +36,8 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     deliveryCharge,
     totalAmount,
     appliedCoupon,
+    isAutoAppliedOffer,
+    nextOfferHint,
     applyCoupon,
     removeCoupon,
     couponError,
@@ -677,10 +679,17 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
                   <p className="text-[11px] text-rose-400 mt-1.5">{couponError}</p>
                 )}
 
+                {!appliedCoupon && nextOfferHint && (
+                  <p className="text-[11px] text-amber-300/90 mt-1.5">
+                    Add <strong>₹{Math.max(1, (Number(nextOfferHint.minOrder) || 0) - subtotal)}</strong> more to auto-apply <strong>{nextOfferHint.code}</strong> ({nextOfferHint.title})
+                  </p>
+                )}
+
                 {appliedCoupon && (
                   <div className="mt-2 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-xs text-emerald-400">
                     <span>
-                      Code <strong>{appliedCoupon.code}</strong> applied (-₹{discountAmount})
+                      {isAutoAppliedOffer ? 'Auto-Applied: ' : 'Code '}
+                      <strong>{appliedCoupon.code}</strong> (-₹{discountAmount})
                     </span>
                     <button
                       onClick={removeCoupon}

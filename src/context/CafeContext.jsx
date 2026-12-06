@@ -74,6 +74,33 @@ function writeStorageJson(key, value) {
   }
 }
 
+function computeOfferDiscount(offer, subtotal) {
+  if (!offer || !offer.isActive || subtotal <= 0 || subtotal < (Number(offer.minOrder) || 0)) {
+    return 0;
+  }
+  const type = String(offer.discountType || 'PERCENT').toUpperCase();
+  const value = Number(offer.value) || 0;
+  if (type === 'PERCENT') {
+    const maxDisc = Number(offer.maxDiscount) || Infinity;
+    return Math.min(subtotal, Math.round((subtotal * value) / 100), maxDisc);
+  }
+  return Math.min(subtotal, value);
+}
+
+function findBestActiveOffer(offersList, subtotal) {
+  if (!Array.isArray(offersList) || subtotal <= 0) return null;
+  let best = null;
+  let bestDiscount = 0;
+  for (const offer of offersList) {
+    const disc = computeOfferDiscount(offer, subtotal);
+    if (disc > bestDiscount) {
+      bestDiscount = disc;
+      best = offer;
+    }
+  }
+  return best;
+}
+
 export function CafeProvider({ children }) {
   // 1. Settings & Store Status
   const [settings, setSettings] = useState(() => {
@@ -350,8 +377,10 @@ export function CafeProvider({ children }) {
     writeStorageJson('cafe7_cart', cart);
   }, [cart]);
 
-  // 5. Applied Coupon Code (cached until cart clears or removed)
+  // 5. Applied Coupon Code (auto-applies best active offer by default; supports manual override)
   const [appliedCoupon, setAppliedCoupon] = useState(() => readStorageJson('cafe7_coupon', null));
+  const [isManualCoupon, setIsManualCoupon] = useState(false);
+  const [autoOfferDismissed, setAutoOfferDismissed] = useState(false);
   const [couponError, setCouponError] = useState('');
 
   useEffect(() => {
@@ -546,6 +575,8 @@ export function CafeProvider({ children }) {
   const clearCart = () => {
     setCart([]);
     setAppliedCoupon(null);
+    setIsManualCoupon(false);
+    setAutoOfferDismissed(false);
     setCouponError('');
     writeStorageJson('cafe7_cart', []);
     writeStorageJson('cafe7_coupon', null);
@@ -569,18 +600,49 @@ export function CafeProvider({ children }) {
   // Bill calculations
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  // Calculate Discount
-  let discountAmount = 0;
-  if (appliedCoupon && subtotal >= appliedCoupon.minOrder) {
-    if (appliedCoupon.discountType === 'PERCENT') {
-      discountAmount = Math.min(
-        Math.round((subtotal * appliedCoupon.value) / 100),
-        appliedCoupon.maxDiscount || Infinity
-      );
-    } else {
-      discountAmount = appliedCoupon.value;
+  // Automatically pick the highest-saving active offer when cart subtotal qualifies
+  useEffect(() => {
+    if (cart.length === 0 || subtotal <= 0) {
+      if (appliedCoupon) setAppliedCoupon(null);
+      if (isManualCoupon) setIsManualCoupon(false);
+      if (autoOfferDismissed) setAutoOfferDismissed(false);
+      return;
     }
-  }
+
+    if (isManualCoupon && appliedCoupon) {
+      const stillValid =
+        offers.some((o) => o.code === appliedCoupon.code && o.isActive) &&
+        subtotal >= (Number(appliedCoupon.minOrder) || 0);
+      if (stillValid) return;
+      setIsManualCoupon(false);
+    }
+
+    if (autoOfferDismissed) return;
+
+    const bestOffer = findBestActiveOffer(offers, subtotal);
+    if (!bestOffer) {
+      if (appliedCoupon) setAppliedCoupon(null);
+      return;
+    }
+    if (
+      !appliedCoupon ||
+      appliedCoupon.code !== bestOffer.code ||
+      computeOfferDiscount(appliedCoupon, subtotal) !== computeOfferDiscount(bestOffer, subtotal)
+    ) {
+      setAppliedCoupon(bestOffer);
+      setCouponError('');
+    }
+  }, [cart.length, subtotal, offers, appliedCoupon, isManualCoupon, autoOfferDismissed]);
+
+  // Calculate Discount cleanly from applied offer
+  const discountAmount = computeOfferDiscount(appliedCoupon, subtotal);
+  const isAutoAppliedOffer = Boolean(appliedCoupon && !isManualCoupon && discountAmount > 0);
+  const nextOfferHint =
+    !appliedCoupon && subtotal > 0
+      ? offers
+          .filter((o) => o && o.isActive && (Number(o.minOrder) || 0) > subtotal)
+          .sort((a, b) => (Number(a.minOrder) || 0) - (Number(b.minOrder) || 0))[0] || null
+      : null;
 
   // Delivery Fee Calculation
   let deliveryCharge = 0;
@@ -610,12 +672,16 @@ export function CafeProvider({ children }) {
       return false;
     }
 
+    setIsManualCoupon(true);
+    setAutoOfferDismissed(false);
     setAppliedCoupon(offer);
     return true;
   };
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
+    setIsManualCoupon(false);
+    setAutoOfferDismissed(true);
     setCouponError('');
   };
 
@@ -1039,6 +1105,8 @@ export function CafeProvider({ children }) {
         deliveryCharge,
         totalAmount,
         appliedCoupon,
+        isAutoAppliedOffer,
+        nextOfferHint,
         applyCoupon,
         removeCoupon,
         couponError,
