@@ -31,7 +31,18 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
   const [upiUrl, setUpiUrl] = useState('');
   const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes countdown
+  const [hasInitiatedPayment, setHasInitiatedPayment] = useState(false);
+  const [qrPaidChecked, setQrPaidChecked] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Reset payment confirmation lock & timer each time modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setHasInitiatedPayment(false);
+      setQrPaidChecked(false);
+      setTimerSeconds(300);
+    }
+  }, [isOpen]);
 
   // Generate dynamic QR code on modal open
   useEffect(() => {
@@ -67,7 +78,10 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  const canConfirmOrder = hasInitiatedPayment || qrPaidChecked;
+
   const handleConfirmOrder = async () => {
+    if (!canConfirmOrder || isSubmitting) return;
     setIsSubmitting(true);
 
     // Build itemized string
@@ -182,33 +196,54 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
           </div>
 
           {/* Mobile Direct UPI Intent Link */}
-          <div className="w-full mt-3">
+          <div className="w-full mt-3 space-y-2.5">
             <a
               href={upiUrl}
-              className="w-full py-3 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors border border-amber-500/30"
+              onClick={() => setHasInitiatedPayment(true)}
+              className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border ${hasInitiatedPayment
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                  : 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber'
+                }`}
             >
               <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
-              Tap to Pay in UPI App
+              <span>{hasInitiatedPayment ? 'UPI App Opened ✓ — Tap Again to Retry' : 'Tap to Pay in UPI App'}</span>
             </a>
+
+            {/* Fallback confirmation for customers who scanned QR from a second device */}
+            <label className="flex items-center justify-center gap-2 text-[11px] text-stone-400 cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={qrPaidChecked}
+                onChange={(e) => setQrPaidChecked(e.target.checked)}
+                className="w-3.5 h-3.5 rounded accent-amber-500"
+              />
+              <span>Scanned QR &amp; paid from another phone</span>
+            </label>
           </div>
         </div>
 
-        {/* Confirm & Place Order */}
+        {/* Confirm & Place Order (Disabled until user initiates payment above) */}
         <div className="space-y-3">
           <button
+            type="button"
             onClick={handleConfirmOrder}
-            disabled={isSubmitting}
-            className={`w-full py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 shadow-warm-amber transition-all ${!isSubmitting
-              ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white hover:brightness-110 active:scale-[0.98]'
-              : 'bg-white/10 text-stone-500 cursor-not-allowed'
+            disabled={isSubmitting || !canConfirmOrder}
+            className={`w-full py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all ${!isSubmitting && canConfirmOrder
+                ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white hover:brightness-110 active:scale-[0.98] shadow-warm-amber'
+                : 'bg-white/10 text-stone-500 border border-white/10 cursor-not-allowed opacity-75'
               }`}
           >
             {isSubmitting ? (
               <span>Sending Order to Kitchen...</span>
+            ) : !canConfirmOrder ? (
+              <>
+                <Lock className="w-4 h-4 text-stone-400" />
+                <span>First Tap Pay / Confirm QR Above</span>
+              </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                <span>Confirm Payment & Place Order</span>
+                <span>Confirm Payment &amp; Place Order</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
