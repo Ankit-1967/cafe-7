@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /cafe-7/admin
+Disallow: /*?admin=
+
+Sitemap: https://ankit-1967.github.io/cafe-7/sitemap.xml

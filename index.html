@@ -6,6 +6,8 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0d0b0a" />
+  <meta id="robots-meta" name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <link id="canonical-link" rel="canonical" href="https://ankit-1967.github.io/cafe-7/" />
   <script>
     (function () {
       var p = window.location.pathname.toLowerCase();
@@ -13,6 +15,10 @@
       var h = window.location.hash.toLowerCase();
       var isAdmin = /\/admin\/?$/.test(p) || q.indexOf('admin=') !== -1 || q.indexOf('?admin') !== -1 || q.indexOf('&admin') !== -1 || h === '#/admin';
       if (isAdmin) {
+        var robotsEl = document.getElementById('robots-meta');
+        if (robotsEl) robotsEl.content = 'noindex, nofollow';
+        var canonEl = document.getElementById('canonical-link');
+        if (canonEl) canonEl.remove();
         var iconEl = document.querySelector('link[rel="icon"]');
         if (iconEl) iconEl.href = './icons/admin-192.png';
         var m = document.createElement('link');
@@ -41,7 +47,76 @@
   </script>
   <meta name="description"
     content="Cafe 7 Fast Food — Opp. Maharana Pratap Govt. College, Amb, HP. Order stone pizzas, burgers, momos, shakes, noodles, pasta & specialty coffee online for takeaway or 3km Amb delivery." />
+  <meta name="keywords"
+    content="Cafe 7 Amb, Cafe Seven Amb HP, best cafe in Amb Himachal Pradesh, fast food near Amb College, pizza Amb HP, burgers momos Amb Una, cold coffee Amb, Cafe 7 Fast Food menu" />
+  <meta name="author" content="Ankit Thakur - Cafe 7 Fast Food" />
+  <meta name="geo.region" content="IN-HP" />
+  <meta name="geo.placename" content="Amb, Una, Himachal Pradesh" />
+  <meta name="geo.position" content="31.6967;76.1245" />
+  <meta name="ICBM" content="31.6967, 76.1245" />
+
+  <!-- Open Graph / WhatsApp / Social Preview -->
+  <meta property="og:type" content="restaurant" />
+  <meta property="og:site_name" content="Cafe 7 Fast Food" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:title" content="Cafe 7 Fast Food | Amb, HP — Pizza, Burgers, Momos &amp; Specialty Coffee" />
+  <meta property="og:description"
+    content="Dine under the Red Cloud Ceiling opp. Maharana Pratap Govt. College, Amb, HP. Order fresh pizzas, burgers, momos, chaap, noodles &amp; specialty coffee online." />
+  <meta property="og:url" content="https://ankit-1967.github.io/cafe-7/" />
+  <meta property="og:image" content="https://ankit-1967.github.io/cafe-7/images/banner_cloud_ceiling_hd.jpg" />
+  <meta property="og:image:alt" content="Cafe 7 Fast Food Amb Red Cloud Lounge Interior" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cafe 7 Fast Food | Amb, HP — Burgers, Pizza, Momos &amp; Coffee" />
+  <meta name="twitter:description"
+    content="Opp. Maharana Pratap Govt. College, Amb, Himachal Pradesh. Dine-in, quick takeaway &amp; 3km Amb delivery." />
+  <meta name="twitter:image" content="https://ankit-1967.github.io/cafe-7/images/banner_cloud_ceiling_hd.jpg" />
+
   <title>Cafe 7 Fast Food | Amb, HP — Burgers, Pizza, Momos &amp; Specialty Coffee</title>
+
+  <!-- LocalBusiness / Restaurant Schema for Google Search -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Restaurant",
+      "name": "Cafe 7 Fast Food",
+      "alternateName": "Cafe Seven Amb",
+      "url": "https://ankit-1967.github.io/cafe-7/",
+      "image": [
+        "https://ankit-1967.github.io/cafe-7/images/banner_cloud_ceiling_hd.jpg",
+        "https://ankit-1967.github.io/cafe-7/images/banner_street_art_hd.jpg"
+      ],
+      "description": "Fast food restaurant & specialty coffee lounge opposite Maharana Pratap Govt. College, Amb, Himachal Pradesh. Serving stone pizzas, gourmet burgers, tandoori momos, chaap, noodles, pasta, shakes and cold coffee.",
+      "telephone": "+91-9805505619",
+      "priceRange": "₹10 - ₹520",
+      "servesCuisine": ["Fast Food", "Pizza", "Burgers", "Momos", "North Indian", "Cafe", "Coffee", "Shakes"],
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Opp. Maharana Pratap Govt. College",
+        "addressLocality": "Amb",
+        "addressRegion": "HP",
+        "postalCode": "177203",
+        "addressCountry": "IN"
+      },
+      "geo": {
+        "@type": "GeoCoordinates",
+        "latitude": 31.6967,
+        "longitude": 76.1245
+      },
+      "hasMap": "https://maps.google.com/?q=31.6967,76.1245",
+      "openingHoursSpecification": [
+        {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+          "opens": "09:30",
+          "closes": "21:30"
+        }
+      ],
+      "acceptsReservations": false,
+      "hasMenu": "https://ankit-1967.github.io/cafe-7/#menu-section"
+    }
+  </script>
 
   <!-- Preload Above-the-Fold Hero Banner -->
   <link rel="preload" as="image" href="./images/banner_cloud_ceiling_mobile.jpg" media="(max-width: 639px)"
@@ -65,6 +140,12 @@
 <body
   class="bg-[#0d0b0a] text-stone-100 antialiased selection:bg-amber-500 selection:text-black min-h-screen overflow-x-clip">
   <div id="root"></div>
+  <noscript>
+    <main style="max-width:720px;margin:24px auto;padding:16px;font-family:sans-serif;color:#f5f5f4;">
+      <h1>Cafe 7 Fast Food — Opp. Maharana Pratap Govt. College, Amb, Himachal Pradesh</h1>
+      <p>Order fresh pizzas, burgers, tandoori momos, grilled sandwiches, chaap, noodles, pasta, Maggi, prantha, shakes and specialty coffee online for dine-in, takeaway, or 3km delivery in Amb (177203).</p>
+    </main>
+  </noscript>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 
