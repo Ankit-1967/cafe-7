@@ -16,22 +16,12 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
   const {
     settings,
     totalAmount,
-    cart,
-    orderMode,
-    tableNumber,
-    deliveryAddress,
-    customerInfo,
-    appliedCoupon,
-    subtotal,
-    discountAmount,
-    deliveryCharge,
-    recordOrder,
-    clearCart,
-    submitOrderToSheet
+    isUpiEnabled,
+    placeCustomerOrder,
   } = useCafe();
 
   const [orderId] = useState(() => `C7-${Math.floor(1000 + Math.random() * 9000)}`);
-  const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
+  const [qrCodeDataUrl, setaQrCodeDataUrl] = useState('');
   const [upiUrl, setUpiUrl] = useState('');
   const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes countdown
   const [hasInitiatedPayment, setHasInitiatedPayment] = useState(false);
@@ -130,47 +120,12 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     if (!canConfirmOrder || isSubmitting) return;
     setIsSubmitting(true);
 
-    // Build itemized string
-    const itemsSummary = cart
-      .map((i) => `${i.quantity}x ${i.name} (₹${i.price * i.quantity})`)
-      .join(', ');
+    const newOrder = await placeCustomerOrder({
+      orderId,
+      paymentStatus: isUpiEnabled ? 'PAID_VERIFY_COUNTER' : 'PAYMENT_PENDING_UNPAID',
+      upiUtr: isUpiEnabled ? 'UPI_DIRECT' : 'PAY_LATER',
+    });
 
-    const newOrder = {
-      id: orderId,
-      timestamp: new Date().toISOString(),
-      orderType: orderMode,
-      tableOrAddress:
-        orderMode === 'DINE_IN'
-          ? `Table ${tableNumber || 'Dine-In'}`
-          : orderMode === 'DELIVERY'
-            ? (deliveryAddress || 'Amb Local Delivery')
-            : 'Counter Takeaway',
-      customerName: customerInfo.name || 'Cafe Customer',
-      customerPhone: customerInfo.phone || 'N/A',
-      items: cart,
-      itemsSummary,
-      subtotal,
-      discountAmount,
-      deliveryCharge,
-      totalAmount,
-      couponApplied: appliedCoupon?.code || 'NONE',
-      upiUtr: 'UPI_DIRECT',
-      paymentStatus: 'PAID_VERIFY_COUNTER',
-      orderStatus: 'NEW', // Kitchen status
-    };
-
-    // 1. Preserve order locally before sheet dispatch (keep cart intact so amount never drops to ₹0 while open)
-    recordOrder(newOrder);
-
-    // 2. Dispatch to live Google Sheet (appends order row & triggers Admin Chrome push)
-    try {
-      await submitOrderToSheet(newOrder);
-    } catch (err) {
-      console.warn('Google Sheet live dispatch error, order preserved locally:', err);
-    }
-
-    // 3. Clear cart & open success modal together so PaymentModal never flashes ₹0.00
-    clearCart();
     setIsSubmitting(false);
     onPaymentConfirmed(newOrder);
   };
@@ -248,8 +203,8 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
               href={upiUrl}
               onClick={handlePayAppClick}
               className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border ${hasInitiatedPayment
-                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                  : 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber'
                 }`}
             >
               <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
@@ -281,8 +236,8 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
             onClick={handleConfirmOrder}
             disabled={isSubmitting || !canConfirmOrder}
             className={`w-full py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all ${!isSubmitting && canConfirmOrder
-                ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white hover:brightness-110 active:scale-[0.98] shadow-warm-amber'
-                : 'bg-white/10 text-stone-500 border border-white/10 cursor-not-allowed opacity-75'
+              ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white hover:brightness-110 active:scale-[0.98] shadow-warm-amber'
+              : 'bg-white/10 text-stone-500 border border-white/10 cursor-not-allowed opacity-75'
               }`}
           >
             {isSubmitting ? (
@@ -310,3 +265,4 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     </div>
   );
 }
+o

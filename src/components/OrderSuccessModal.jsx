@@ -22,6 +22,15 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
 
   if (!order) return null;
 
+  const isUnpaidOrder =
+    order.paymentStatus === 'PAYMENT_PENDING_UNPAID' || order.upiUtr === 'PAY_LATER';
+  const hasBankUtr = /^\d{12}$/.test(order.upiUtr || '');
+  const paymentLabel = hasBankUtr
+    ? order.upiUtr
+    : isUnpaidOrder
+      ? (order.orderType === 'DELIVERY' ? 'Pay on Delivery (Unpaid)' : 'Pay at Counter (Unpaid)')
+      : 'Paid via UPI';
+
   // Build pre-filled WhatsApp message URL
   const buildWhatsAppUrl = () => {
     const text =
@@ -32,8 +41,8 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
       `👤 *Customer:* ${order.customerName} (${order.customerPhone})\n` +
       `🛒 *Items:*\n${order.itemsSummary}\n` +
       `━━━━━━━━━━━━━━━━━━━\n` +
-      `💵 *Total Paid:* ₹${order.totalAmount}\n` +
-      (/^\d{12}$/.test(order.upiUtr || '') ? `🔑 *Bank UTR:* ${order.upiUtr}\n` : `💳 *Payment:* Paid via UPI\n`) +
+      `💵 *${isUnpaidOrder ? 'Total Payable' : 'Total Paid'}:* ₹${order.totalAmount}\n` +
+      (hasBankUtr ? `🔑 *Bank UTR:* ${order.upiUtr}\n` : `💳 *Payment:* ${paymentLabel}\n`) +
       `⏱️ *Time:* ${new Date(order.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}\n` +
       `━━━━━━━━━━━━━━━━━━━\n` +
       `_Please prepare my order at Cafe 7, Amb!_`;
@@ -123,17 +132,19 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
               </div>
             )}
             <div className="flex justify-between pt-1 border-t border-white/5 text-xs">
-              <span className="text-gray-300 font-bold">Total Paid</span>
+              <span className="text-gray-300 font-bold">
+                {isUnpaidOrder ? 'Total Payable' : 'Total Paid'}
+              </span>
               <span className="font-mono font-bold text-amber-400">₹{order.totalAmount}</span>
             </div>
           </div>
 
           <div className="flex justify-between pt-1">
             <span className="text-gray-400">
-              {/^\d{12}$/.test(order.upiUtr || '') ? 'Payment Ref (UTR)' : 'Payment'}
+              {hasBankUtr ? 'Payment Ref (UTR)' : 'Payment'}
             </span>
-            <span className="font-mono text-emerald-400">
-              {/^\d{12}$/.test(order.upiUtr || '') ? order.upiUtr : 'Paid via UPI'}
+            <span className={`font-mono ${isUnpaidOrder ? 'text-amber-400' : 'text-emerald-400'}`}>
+              {paymentLabel}
             </span>
           </div>
         </div>

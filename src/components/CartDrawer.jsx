@@ -25,7 +25,7 @@ import {
   Clock
 } from 'lucide-react';
 
-export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
+export default function CartDrawer({ isOpen, onClose, onProceedToPayment, onDirectOrderPlaced }) {
   const {
     cart,
     removeFromCart,
@@ -35,6 +35,8 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     discountAmount,
     deliveryCharge,
     totalAmount,
+    isUpiEnabled,
+    placeCustomerOrder,
     appliedCoupon,
     isAutoAppliedOffer,
     nextOfferHint,
@@ -61,6 +63,7 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
   const [geoChecking, setGeoChecking] = useState(false);
   const [geoError, setGeoError] = useState('');
   const [formErrors, setFormErrors] = useState({});
+  const [isPlacingDirectOrder, setIsPlacingDirectOrder] = useState(false);
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
 
@@ -210,8 +213,8 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     customerLocation &&
     customerLocation.distanceKm > settings.maxDeliveryRadiusKm;
 
-  // Strict Validation before opening Payment Screen
-  const handleProceedToPayment = () => {
+  // Strict Validation before opening Payment Screen (or placing Pay-Later order when UPI ID is blank)
+  const handleProceedToPayment = async () => {
     const errors = {};
 
     // 1. DINE-IN: Allowed only when tableNumber comes from QR scan
@@ -258,7 +261,21 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
     }
 
     setFormErrors({});
-    onProceedToPayment();
+    if (isUpiEnabled) {
+      onProceedToPayment();
+      return;
+    }
+
+    if (isPlacingDirectOrder) return;
+    setIsPlacingDirectOrder(true);
+    const createdOrder = await placeCustomerOrder({
+      paymentStatus: 'PAYMENT_PENDING_UNPAID',
+      upiUtr: 'PAY_LATER',
+    });
+    setIsPlacingDirectOrder(false);
+    if (onDirectOrderPlaced) {
+      onDirectOrderPlaced(createdOrder);
+    }
   };
 
   const renderTrackAndRecentOrders = () => (
@@ -758,16 +775,22 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment }) {
               </p>
             )}
 
-            {/* Proceed to Payment Button */}
+            {/* Proceed to Payment or Direct Counter Order Button */}
             <button
               onClick={handleProceedToPayment}
-              disabled={!isStoreOpen || isDeliveryBlocked}
-              className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-warm-amber transition-all active:scale-[0.98] ${isStoreOpen && !isDeliveryBlocked
+              disabled={!isStoreOpen || isDeliveryBlocked || isPlacingDirectOrder}
+              className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-warm-amber transition-all active:scale-[0.98] ${isStoreOpen && !isDeliveryBlocked && !isPlacingDirectOrder
                 ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white hover:brightness-110'
                 : 'bg-white/10 text-gray-500 cursor-not-allowed'
                 }`}
             >
-              <span>Pay ₹{totalAmount} & Place Order</span>
+              <span>
+                {isUpiEnabled
+                  ? `Pay ₹${totalAmount} & Place Order`
+                  : isPlacingDirectOrder
+                    ? 'Sending Order to Kitchen...'
+                    : `Place Order • ₹${totalAmount} (${orderMode === 'DELIVERY' ? 'Pay on Delivery' : 'Pay at Counter'})`}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

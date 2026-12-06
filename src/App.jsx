@@ -247,6 +247,10 @@ function CafeMain() {
             isOpen={isCartOpen}
             onClose={() => setIsCartOpen(false)}
             onProceedToPayment={handleProceedToPayment}
+            onDirectOrderPlaced={(order) => {
+              setIsCartOpen(false);
+              setConfirmedOrder(order);
+            }}
           />
         )}
 

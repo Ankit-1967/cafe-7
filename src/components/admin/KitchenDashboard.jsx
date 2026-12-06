@@ -658,6 +658,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
               const isNew = ord.orderStatus === 'NEW';
               const statusInfo = getOrderStatusInfo(ord.orderStatus);
               const isPayVerified = ord.paymentStatus === 'PAYMENT_VERIFIED';
+              const isPayUnpaid = ord.paymentStatus === 'PAYMENT_PENDING_UNPAID' || ord.upiUtr === 'PAY_LATER';
               const isPayFailed = ord.paymentStatus === 'PAYMENT_FAILED' || statusInfo.isCancelled;
               const parsedItems = parseOrderItems(ord.items, ord.itemsSummary);
               const priceInfo = getOrderPriceBreakdown(ord);
@@ -795,8 +796,8 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                     <div
                       className={`rounded-xl p-2.5 border text-xs mb-4 ${isPayVerified
                         ? 'bg-emerald-500/10 border-emerald-500/30'
-                        : isPayFailed
-                          ? 'bg-rose-500/15 border-rose-500/40'
+                        : isPayFailed || isPayUnpaid
+                          ? 'bg-rose-500/15 border-rose-500/45'
                           : 'bg-black/40 border-white/10'
                         }`}
                     >
@@ -805,15 +806,19 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                           {/^\d{12}$/.test(ord.upiUtr || '') ? 'Bank UTR:' : 'Payment Mode:'}
                         </span>
                         <span className="font-mono font-bold text-stone-200 select-all">
-                          {/^\d{12}$/.test(ord.upiUtr || '') ? ord.upiUtr : 'UPI Link / QR'}
+                          {/^\d{12}$/.test(ord.upiUtr || '')
+                            ? ord.upiUtr
+                            : isPayUnpaid
+                              ? 'Pay Later / Cash'
+                              : 'UPI Link / QR'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 mt-1.5">
                         <span
                           className={`text-[10px] font-bold ${isPayVerified
                             ? 'text-emerald-400'
-                            : isPayFailed
-                              ? 'text-rose-400'
+                            : isPayFailed || isPayUnpaid
+                              ? 'text-rose-400 font-extrabold'
                               : 'text-amber-300'
                             }`}
                         >
@@ -821,7 +826,9 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                             ? '✅ Payment Verified'
                             : isPayFailed
                               ? '❌ Rejected / Payment Not Received'
-                              : `⏳ Verify ₹${ord.totalAmount} in UPI App`}
+                              : isPayUnpaid
+                                ? `❗ Payment Not Paid Yet (Collect ₹${ord.totalAmount})`
+                                : `⏳ Verify ₹${ord.totalAmount} in UPI App`}
                         </span>
                         {!isPayVerified && !statusInfo.isCancelled && (
                           <button

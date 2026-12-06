@@ -261,7 +261,7 @@ export function CafeProvider({ children }) {
           ...(data.settings.cafe_address ? { address: data.settings.cafe_address } : {}),
           ...(data.settings.open_time ? { openTime: formatCafeTimeDisplay(data.settings.open_time, '9:30 AM') } : {}),
           ...(data.settings.close_time ? { closeTime: formatCafeTimeDisplay(data.settings.close_time, '9:30 PM') } : {}),
-          ...(data.settings.upi_id ? { upiId: data.settings.upi_id } : {}),
+          upiId: String(data.settings.upi_id || '').trim(),
           ...(data.settings.upi_name ? { upiName: data.settings.upi_name } : {}),
           ...(data.settings.delivery_fee ? { deliveryFee: Number(data.settings.delivery_fee) } : {}),
           ...(data.settings.max_delivery_radius_km ? { maxDeliveryRadiusKm: Number(data.settings.max_delivery_radius_km) } : {}),
@@ -640,8 +640,8 @@ export function CafeProvider({ children }) {
   const nextOfferHint =
     !appliedCoupon && subtotal > 0
       ? offers
-          .filter((o) => o && o.isActive && (Number(o.minOrder) || 0) > subtotal)
-          .sort((a, b) => (Number(a.minOrder) || 0) - (Number(b.minOrder) || 0))[0] || null
+        .filter((o) => o && o.isActive && (Number(o.minOrder) || 0) > subtotal)
+        .sort((a, b) => (Number(a.minOrder) || 0) - (Number(b.minOrder) || 0))[0] || null
       : null;
 
   // Delivery Fee Calculation
@@ -655,6 +655,7 @@ export function CafeProvider({ children }) {
   }
 
   const totalAmount = Math.max(0, subtotal - discountAmount + deliveryCharge);
+  const isUpiEnabled = Boolean(String(settings.upiId || '').trim());
 
   // Apply Coupon Action
   const applyCoupon = (codeStr) => {
@@ -883,6 +884,51 @@ export function CafeProvider({ children }) {
     }
   };
 
+  // Shared order builder + dispatcher used by both direct counter checkout and UPI payment modal
+  const placeCustomerOrder = async ({
+    orderId: customOrderId,
+    paymentStatus = isUpiEnabled ? 'PAID_VERIFY_COUNTER' : 'PAYMENT_PENDING_UNPAID',
+    upiUtr = isUpiEnabled ? 'UPI_DIRECT' : 'PAY_LATER',
+  } = {}) => {
+    const id = customOrderId || `C7-${Math.floor(1000 + Math.random() * 9000)}`;
+    const itemsSummary = cart
+      .map((i) => `${i.quantity}x ${i.name} (₹${i.price * i.quantity})`)
+      .join(', ');
+
+    const newOrder = {
+      id,
+      timestamp: new Date().toISOString(),
+      orderType: orderMode,
+      tableOrAddress:
+        orderMode === 'DINE_IN'
+          ? `Table ${tableNumber || 'Dine-In'}`
+          : orderMode === 'DELIVERY'
+            ? (deliveryAddress || 'Amb Local Delivery')
+            : 'Counter Takeaway',
+      customerName: customerInfo.name || 'Cafe Customer',
+      customerPhone: customerInfo.phone || 'N/A',
+      items: cart,
+      itemsSummary,
+      subtotal,
+      discountAmount,
+      deliveryCharge,
+      totalAmount,
+      couponApplied: appliedCoupon?.code || 'NONE',
+      upiUtr,
+      paymentStatus,
+      orderStatus: 'NEW',
+    };
+
+    recordOrder(newOrder);
+    try {
+      await submitOrderToSheet(newOrder);
+    } catch (err) {
+      console.warn('Google Sheet live dispatch error, order preserved locally:', err);
+    }
+    clearCart();
+    return newOrder;
+  };
+
   // Shared helper for authenticated admin updates to Google Sheet
   const postAdminAction = async (payload) => {
     const url = settings.googleSheetUrl;
@@ -1104,6 +1150,8 @@ export function CafeProvider({ children }) {
         discountAmount,
         deliveryCharge,
         totalAmount,
+        isUpiEnabled,
+        placeCustomerOrder,
         appliedCoupon,
         isAutoAppliedOffer,
         nextOfferHint,

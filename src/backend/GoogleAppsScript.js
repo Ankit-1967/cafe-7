@@ -389,10 +389,13 @@ function doPost(e) {
     // Timestamp in Indian Standard Time (IST)
     const timestamp = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss");
 
-    // Determine payment status cleanly (supports direct UPI link/QR flow without UTR input)
+    // Determine payment status cleanly (supports unpaid Pay-Later mode when upi_id is removed, and UPI flow)
     const rawUtr = String(data.upiUtr || "").trim();
+    const configuredUpiId = String(postSettingsMap["upi_id"] || "").trim();
     let paymentStatus = "PAID_VERIFY_COUNTER";
-    if (/^\d{12}$/.test(rawUtr)) {
+    if (rawUtr === "PAY_LATER" || rawUtr === "UNPAID" || !configuredUpiId) {
+      paymentStatus = "PAYMENT_PENDING_UNPAID";
+    } else if (/^\d{12}$/.test(rawUtr)) {
       paymentStatus = "PAID_VERIFY_UTR";
     } else if (rawUtr && rawUtr !== "UPI_DIRECT") {
       paymentStatus = "TAMPER_FLAGGED";
@@ -411,13 +414,17 @@ function doPost(e) {
       data.discountAmount || 0,
       data.deliveryCharge || 0,
       data.totalAmount || 0,
-      rawUtr || "UPI_DIRECT",
+      rawUtr || (configuredUpiId ? "UPI_DIRECT" : "PAY_LATER"),
       paymentStatus,
       "NEW"
     ]);
 
     // Send closed-app Chrome Web Push (FCM HTTP v1) to Admin phones
-    sendAdminFcmPush_(data, postSettingsMap, ss.getSheetByName(SHEET_SETTINGS));
+    sendAdminFcmPush_(
+      Object.assign({}, data, { paymentStatus: paymentStatus }),
+      postSettingsMap,
+      ss.getSheetByName(SHEET_SETTINGS)
+    );
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "success",
@@ -510,7 +517,8 @@ function sendAdminFcmPush_(order, settingsMap, settingsSheet) {
     const endpoint = "https://fcm.googleapis.com/v1/projects/" + projectId + "/messages:send";
     const orderId = String(order.id || "NEW");
     const total = Number(order.totalAmount) || 0;
-    const title = "🔔 New Order #" + orderId + " • ₹" + total;
+    const unpaidTag = order.paymentStatus === "PAYMENT_PENDING_UNPAID" ? " (UNPAID)" : "";
+    const title = "🔔 New Order #" + orderId + " • ₹" + total + unpaidTag;
     const body = String((order.orderType || "Order").replace("_", " ") + " • " + (order.customerName || "Customer") + " — " + (order.itemsSummary || "")).slice(0, 180);
 
     const validTokens = [];
