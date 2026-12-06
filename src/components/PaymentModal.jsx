@@ -266,6 +266,11 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
               />
               <span>Scanned QR &amp; paid from another phone</span>
             </label>
+
+            <p className="text-[11px] text-amber-300/90 text-center leading-relaxed px-1 pt-1">
+              After paying in GPay / PhonePe / Paytm, return to this screen and tap{' '}
+              <strong className="text-white">Confirm Payment &amp; Place Order</strong> to send your order.
+            </p>
           </div>
         </div>
 
@@ -300,11 +305,6 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
               </>
             )}
           </button>
-
-          <p className="text-[11px] text-amber-300/90 text-center leading-relaxed px-1">
-            After paying in GPay / PhonePe / Paytm, return to this screen and tap{' '}
-            <strong className="text-white">Confirm Payment &amp; Place Order</strong> to send your order.
-          </p>
         </div>
       </div>
     </div>
