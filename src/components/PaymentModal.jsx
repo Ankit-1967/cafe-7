@@ -6,8 +6,11 @@ import {
   ShieldCheck,
   ExternalLink,
   Lock,
-  ArrowRight
+  ArrowRight,
+  Clock
 } from 'lucide-react';
+
+const PAYMENT_VERIFY_DELAY_MS = 10000;
 
 export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
   const {
@@ -33,6 +36,8 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
   const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes countdown
   const [hasInitiatedPayment, setHasInitiatedPayment] = useState(false);
   const [qrPaidChecked, setQrPaidChecked] = useState(false);
+  const [verifyStartedAt, setVerifyStartedAt] = useState(null);
+  const [verifySecondsLeft, setVerifySecondsLeft] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Reset payment confirmation lock & timer each time modal opens
@@ -40,9 +45,35 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     if (isOpen) {
       setHasInitiatedPayment(false);
       setQrPaidChecked(false);
+      setVerifyStartedAt(null);
+      setVerifySecondsLeft(0);
       setTimerSeconds(300);
     }
   }, [isOpen]);
+
+  // Real-clock 10s verification countdown (continues accurately while user is in UPI app)
+  useEffect(() => {
+    if (!isOpen || !verifyStartedAt) {
+      setVerifySecondsLeft(0);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const elapsed = Date.now() - verifyStartedAt;
+      const secs = Math.max(0, Math.ceil((PAYMENT_VERIFY_DELAY_MS - elapsed) / 1000));
+      setVerifySecondsLeft(secs);
+    };
+
+    updateRemaining();
+    const id = setInterval(updateRemaining, 250);
+    const onVisible = () => updateRemaining();
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [isOpen, verifyStartedAt]);
 
   // Generate dynamic QR code on modal open
   useEffect(() => {
@@ -78,7 +109,22 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const canConfirmOrder = hasInitiatedPayment || qrPaidChecked;
+  const hasStartedPayAction = hasInitiatedPayment || qrPaidChecked;
+  const canConfirmOrder = hasStartedPayAction && verifyStartedAt !== null && verifySecondsLeft === 0;
+
+  const handlePayAppClick = () => {
+    setHasInitiatedPayment(true);
+    setVerifyStartedAt((prev) => prev || Date.now());
+  };
+
+  const handleQrCheckboxChange = (checked) => {
+    setQrPaidChecked(checked);
+    if (checked) {
+      setVerifyStartedAt((prev) => prev || Date.now());
+    } else if (!hasInitiatedPayment) {
+      setVerifyStartedAt(null);
+    }
+  };
 
   const handleConfirmOrder = async () => {
     if (!canConfirmOrder || isSubmitting) return;
@@ -113,9 +159,8 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
       orderStatus: 'NEW', // Kitchen status
     };
 
-    // 1. Save in client safe-zone cache & clear active cart immediately after order
+    // 1. Preserve order locally before sheet dispatch (keep cart intact so amount never drops to ₹0 while open)
     recordOrder(newOrder);
-    clearCart();
 
     // 2. Dispatch to live Google Sheet (appends order row & triggers Admin Chrome push)
     try {
@@ -124,6 +169,8 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
       console.warn('Google Sheet live dispatch error, order preserved locally:', err);
     }
 
+    // 3. Clear cart & open success modal together so PaymentModal never flashes ₹0.00
+    clearCart();
     setIsSubmitting(false);
     onPaymentConfirmed(newOrder);
   };
@@ -199,7 +246,7 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
           <div className="w-full mt-3 space-y-2.5">
             <a
               href={upiUrl}
-              onClick={() => setHasInitiatedPayment(true)}
+              onClick={handlePayAppClick}
               className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border ${hasInitiatedPayment
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                   : 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber'
@@ -214,7 +261,7 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
               <input
                 type="checkbox"
                 checked={qrPaidChecked}
-                onChange={(e) => setQrPaidChecked(e.target.checked)}
+                onChange={(e) => handleQrCheckboxChange(e.target.checked)}
                 className="w-3.5 h-3.5 rounded accent-amber-500"
               />
               <span>Scanned QR &amp; paid from another phone</span>
@@ -222,7 +269,7 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
           </div>
         </div>
 
-        {/* Confirm & Place Order (Disabled until user initiates payment above) */}
+        {/* Confirm & Place Order (Disabled until payment initiated + 10s verification wait) */}
         <div className="space-y-3">
           <button
             type="button"
@@ -235,10 +282,15 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
           >
             {isSubmitting ? (
               <span>Sending Order to Kitchen...</span>
-            ) : !canConfirmOrder ? (
+            ) : !hasStartedPayAction ? (
               <>
                 <Lock className="w-4 h-4 text-stone-400" />
-                <span>First Tap Pay / Confirm QR Above</span>
+                <span>Complete UPI Payment Above</span>
+              </>
+            ) : verifySecondsLeft > 0 ? (
+              <>
+                <Clock className="w-4 h-4 text-amber-400 animate-pulse" />
+                <span>Verifying Payment ({verifySecondsLeft}s)...</span>
               </>
             ) : (
               <>
