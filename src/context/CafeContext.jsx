@@ -1008,13 +1008,6 @@ export function CafeProvider({ children }) {
     return { ...res, success: res?.status === 'success' || Boolean(res?.success) };
   };
 
-  // Save all 7 Firebase Cloud Messaging config keys in 1 click to Google Sheet Settings
-  const saveFcmConfig = async (fcm, adminPass) => {
-    if (!fcm || !adminPass) return { success: false };
-    const res = await postAdminAction({ action: 'SAVE_FCM_CONFIG', fcm, adminPass });
-    return { ...res, success: res?.status === 'success' || Boolean(res?.success) };
-  };
-
   return (
     <CafeContext.Provider
       value={{
@@ -1071,7 +1064,6 @@ export function CafeProvider({ children }) {
         fcmConfig,
         fcmServerReady,
         saveAdminPushToken,
-        saveFcmConfig,
       }}
     >
       {children}
