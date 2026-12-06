@@ -1,14 +1,16 @@
 import QRCode from 'qrcode';
 
 /**
- * Generate standard dynamic UPI URL with locked amount parameters
+ * Generate clean standard UPI URI without unsigned merchant flags (mode=02 / orgid=000000),
+ * which otherwise cause Google Pay to fail banking-name lookup or reject P2P intent links.
  */
 export function buildDynamicUpiUrl({ upiId, upiName, amount, orderId }) {
   const formattedAmount = Number(amount).toFixed(2);
-  const cleanId = orderId.replace(/[^a-zA-Z0-9-]/g, '');
-  
-  // Standard NPCI UPI URI with mode=02 (Invoice/Secure Pay) and orgid=000000
-  return `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${formattedAmount}&cu=INR&tn=Order_${cleanId}&tr=${cleanId}&mode=02&orgid=000000`;
+  const cleanId = String(orderId || '').replace(/[^a-zA-Z0-9]/g, '');
+  const cleanUpiId = String(upiId || '').trim();
+  const cleanName = String(upiName || 'Cafe Seven').trim();
+
+  return `upi://pay?pa=${encodeURIComponent(cleanUpiId)}&pn=${encodeURIComponent(cleanName)}&am=${formattedAmount}&cu=INR&tn=${encodeURIComponent(`Order ${cleanId}`)}`;
 }
 
 /**
