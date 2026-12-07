@@ -727,20 +727,35 @@ function detectTelegramChatIds() {
     return;
   }
 
-  if (found[0]) upsertSettingRow_(settingsSheet, "telegram_chat_id_1", found[0].id);
-  if (found[1]) upsertSettingRow_(settingsSheet, "telegram_chat_id_2", found[1].id);
-  if (found.length > 2) {
-    upsertSettingRow_(settingsSheet, "telegram_chat_ids", found.map(function (f) { return f.id; }).join(","));
+  const existingIds = getTelegramChatIds_(settingsMap);
+  const existingSet = {};
+  existingIds.forEach(function (id) { existingSet[id] = true; });
+
+  const mergedIds = existingIds.slice();
+  const newlyAdded = [];
+  found.forEach(function (item) {
+    if (!existingSet[item.id]) {
+      existingSet[item.id] = true;
+      mergedIds.push(item.id);
+      newlyAdded.push(item);
+    }
+  });
+
+  if (mergedIds[0]) upsertSettingRow_(settingsSheet, "telegram_chat_id_1", mergedIds[0]);
+  if (mergedIds[1]) upsertSettingRow_(settingsSheet, "telegram_chat_id_2", mergedIds[1]);
+  if (mergedIds.length > 2) {
+    upsertSettingRow_(settingsSheet, "telegram_chat_ids", mergedIds.slice(2).join(","));
   }
 
   const adminUrl = String(settingsMap["admin_panel_url"] || "https://ankit-1967.github.io/cafe-7/?admin=1").trim();
-  found.forEach(function (f) {
+  const notifyList = newlyAdded.length > 0 ? newlyAdded : found;
+  notifyList.forEach(function (f) {
     sendTelegramMessage_(botToken, f.id, "✅ <b>Cafe 7 Telegram Order Alerts Connected!</b> (" + escapeTgHtml_(f.label) + ")", adminUrl);
   });
 
   const summary =
-    "Saved " + found.length + " Telegram chat(s): " +
-    found.map(function (f, idx) { return (idx + 1) + ". " + f.label + " (" + f.id + ")"; }).join(" | ");
+    "Total active Telegram chats: " + mergedIds.length + " (" +
+    (newlyAdded.length > 0 ? "Added " + newlyAdded.length + " new" : "All already saved") + ")";
   Logger.log(summary);
   try { ss.toast(summary, "Cafe 7 Telegram", 10); } catch (e) {}
 }
