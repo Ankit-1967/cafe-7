@@ -29,6 +29,9 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu("☕ Cafe 7 Management")
+      .addItem("📲 Auto-Fill Telegram Chat IDs (2 Phones)", "detectTelegramChatIds")
+      .addItem("🔔 Send Test Telegram & Push Alert", "sendTestAdminAlerts")
+      .addSeparator()
       .addItem("📋 Populate / Update Menu Tab Only (Safe)", "setupMenuOnly")
       .addItem("🧹 Clean Orders Older Than 7 Days", "cleanupOldOrders")
       .addItem("🚀 Initialize / Reset All Tabs", "setupCafeSevenSheets")
@@ -170,6 +173,10 @@ function doGet(e) {
     delete settingsMap["fcm_client_email"];
     delete settingsMap["fcm_private_key"];
     delete settingsMap["admin_fcm_tokens"];
+    delete settingsMap["telegram_bot_token"];
+    delete settingsMap["telegram_chat_id_1"];
+    delete settingsMap["telegram_chat_id_2"];
+    delete settingsMap["telegram_chat_ids"];
 
     const serializeSafeOrder_ = function (match) {
       const orderType = String(match.order_type || "TAKEAWAY").toUpperCase();
@@ -419,12 +426,14 @@ function doPost(e) {
       "NEW"
     ]);
 
-    // Send closed-app Chrome Web Push (FCM HTTP v1) to Admin phones
+    // Send closed-app Chrome Web Push (FCM HTTP v1) + Telegram alerts (2 phones/chats)
+    const enrichedOrder = Object.assign({}, data, { paymentStatus: paymentStatus });
     sendAdminFcmPush_(
-      Object.assign({}, data, { paymentStatus: paymentStatus }),
+      enrichedOrder,
       postSettingsMap,
       ss.getSheetByName(SHEET_SETTINGS)
     );
+    sendTelegramOrderAlert_(enrichedOrder, postSettingsMap);
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "success",
@@ -569,6 +578,211 @@ function sendAdminFcmPush_(order, settingsMap, settingsSheet) {
     }
   } catch (err) {
     Logger.log("sendAdminFcmPush_ error: " + err);
+  }
+}
+
+function escapeTgHtml_(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function getTelegramChatIds_(settingsMap) {
+  const rawList = [
+    settingsMap["telegram_chat_id_1"],
+    settingsMap["telegram_chat_id_2"],
+    settingsMap["telegram_chat_ids"],
+  ];
+  const seen = {};
+  const result = [];
+  rawList.forEach(function (entry) {
+    String(entry || "")
+      .split(",")
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean)
+      .forEach(function (id) {
+        if (!seen[id]) {
+          seen[id] = true;
+          result.push(id);
+        }
+      });
+  });
+  return result;
+}
+
+function sendTelegramMessage_(botToken, chatId, htmlText, adminUrl) {
+  if (!botToken || !chatId) return false;
+  const body = {
+    chat_id: chatId,
+    text: htmlText,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+  };
+  if (adminUrl && adminUrl.indexOf("https://") === 0) {
+    body.reply_markup = {
+      inline_keyboard: [[{ text: "📲 Open Cafe 7 Admin", url: adminUrl }]],
+    };
+  }
+  const resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + botToken + "/sendMessage", {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true,
+  });
+  if (resp.getResponseCode() !== 200) {
+    Logger.log("Telegram send error (" + chatId + "): " + resp.getContentText());
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Send instant free Telegram notification to configured staff numbers / groups
+ */
+function sendTelegramOrderAlert_(order, settingsMap) {
+  try {
+    const botToken = String(settingsMap["telegram_bot_token"] || "").trim();
+    const chatIds = getTelegramChatIds_(settingsMap);
+    if (!botToken || chatIds.length === 0) return;
+
+    const orderId = String(order.id || "NEW");
+    const total = Number(order.totalAmount) || 0;
+    const isUnpaid = order.paymentStatus === "PAYMENT_PENDING_UNPAID" || order.upiUtr === "PAY_LATER";
+    const isFlagged = order.paymentStatus === "TAMPER_FLAGGED";
+    const payLine = isUnpaid
+      ? "❗ <b>UNPAID — Collect ₹" + total + "</b>"
+      : isFlagged
+        ? "🚨 <b>VERIFY PAYMENT IN BANK APP FIRST!</b>"
+        : "✅ <b>" + escapeTgHtml_(order.paymentStatus || "PAID_VERIFY_COUNTER") + "</b>";
+
+    const msg =
+      "🔔 <b>CAFE 7 — NEW ORDER #" + escapeTgHtml_(orderId) + "</b>\n" +
+      "━━━━━━━━━━━━━━━━━━\n" +
+      "📍 <b>Type:</b> " + escapeTgHtml_(String(order.orderType || "DINE_IN").replace("_", " ")) +
+      " (" + escapeTgHtml_(order.tableOrAddress || "Counter") + ")\n" +
+      "👤 <b>Customer:</b> " + escapeTgHtml_(order.customerName || "Customer") +
+      " (" + escapeTgHtml_(order.customerPhone || "N/A") + ")\n" +
+      "🛒 <b>Items:</b> " + escapeTgHtml_(order.itemsSummary || "") + "\n" +
+      "━━━━━━━━━━━━━━━━━━\n" +
+      "💵 <b>Total:</b> ₹" + total + "\n" +
+      "💳 " + payLine;
+
+    const adminUrl = String(settingsMap["admin_panel_url"] || "https://ankit-1967.github.io/cafe-7/?admin=1").trim();
+    chatIds.forEach(function (cid) {
+      sendTelegramMessage_(botToken, cid, msg, adminUrl);
+    });
+  } catch (err) {
+    Logger.log("sendTelegramOrderAlert_ error: " + err);
+  }
+}
+
+/**
+ * One-click helper in Google Sheet menu: detects recent /start chats from BotFather token
+ * and fills telegram_chat_id_1 & telegram_chat_id_2 automatically.
+ */
+function detectTelegramChatIds() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const settingsSheet = ss.getSheetByName(SHEET_SETTINGS);
+  const settingsMap = getSettingsMap(settingsSheet);
+  const botToken = String(settingsMap["telegram_bot_token"] || "").trim();
+
+  if (!botToken) {
+    SpreadsheetApp.getUi().alert(
+      "Add 'telegram_bot_token' in the Settings tab first (from @BotFather on Telegram), then click this again."
+    );
+    return;
+  }
+
+  const resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + botToken + "/getUpdates", {
+    muteHttpExceptions: true,
+  });
+  const data = JSON.parse(resp.getContentText() || "{}");
+  if (!data.ok || !Array.isArray(data.result)) {
+    SpreadsheetApp.getUi().alert("Telegram Bot Token invalid or API error:\n" + resp.getContentText());
+    return;
+  }
+
+  const found = [];
+  const seen = {};
+  data.result.forEach(function (upd) {
+    const msg = upd.message || upd.my_chat_member || upd.channel_post;
+    const chat = msg && msg.chat;
+    if (chat && chat.id !== undefined) {
+      const id = String(chat.id);
+      if (!seen[id]) {
+        seen[id] = true;
+        const label = chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(" ") || chat.username || id;
+        found.push({ id: id, label: label });
+      }
+    }
+  });
+
+  if (found.length === 0) {
+    SpreadsheetApp.getUi().alert(
+      "No Telegram chats found yet!\n\nOpen your Bot on BOTH phones in Telegram and tap 'Start' (send 'Hi'), then click this menu option again."
+    );
+    return;
+  }
+
+  if (found[0]) upsertSettingRow_(settingsSheet, "telegram_chat_id_1", found[0].id);
+  if (found[1]) upsertSettingRow_(settingsSheet, "telegram_chat_id_2", found[1].id);
+  if (found.length > 2) {
+    upsertSettingRow_(settingsSheet, "telegram_chat_ids", found.map(function (f) { return f.id; }).join(","));
+  }
+
+  const adminUrl = String(settingsMap["admin_panel_url"] || "https://ankit-1967.github.io/cafe-7/?admin=1").trim();
+  found.forEach(function (f) {
+    sendTelegramMessage_(botToken, f.id, "✅ <b>Cafe 7 Telegram Order Alerts Connected!</b> (" + escapeTgHtml_(f.label) + ")", adminUrl);
+  });
+
+  SpreadsheetApp.getUi().alert(
+    "Saved " + found.length + " Telegram chat(s) into Settings!\n\n" +
+    found.map(function (f, idx) { return (idx + 1) + ". " + f.label + " (" + f.id + ")"; }).join("\n")
+  );
+}
+
+/**
+ * One-click test alert from Google Sheet menu to verify Telegram + closed-app Chrome Push
+ */
+function sendTestAdminAlerts() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const settingsSheet = ss.getSheetByName(SHEET_SETTINGS);
+  const settingsMap = getSettingsMap(settingsSheet);
+  const sampleOrder = {
+    id: "TEST-" + Math.floor(100 + Math.random() * 900),
+    orderType: "TAKEAWAY",
+    tableOrAddress: "Counter Test",
+    customerName: "Alert Test",
+    customerPhone: "9805505619",
+    itemsSummary: "1x Cold Coffee (₹80), 1x Veg Burger (₹40)",
+    totalAmount: 120,
+    paymentStatus: "PAYMENT_PENDING_UNPAID",
+  };
+  sendAdminFcmPush_(sampleOrder, settingsMap, settingsSheet);
+  sendTelegramOrderAlert_(sampleOrder, settingsMap);
+
+  const tgChats = getTelegramChatIds_(settingsMap).length;
+  const fcmReady = Boolean(
+    settingsMap["fcm_project_id"] &&
+    settingsMap["fcm_client_email"] &&
+    settingsMap["fcm_private_key"]
+  );
+  const fcmTokensCount = String(settingsMap["admin_fcm_tokens"] || "")
+    .split(",")
+    .map(function (t) { return t.trim(); })
+    .filter(Boolean).length;
+
+  try {
+    SpreadsheetApp.getUi().alert(
+      "Test Alert Sent!\n\n" +
+      "• Telegram chats notified: " + tgChats + "\n" +
+      "• Chrome Push Firebase keys ready: " + (fcmReady ? "YES" : "NO") + "\n" +
+      "• Chrome phone tokens registered (admin_fcm_tokens): " + fcmTokensCount +
+      (fcmTokensCount === 0 ? "\n\nTip: Open Cafe 7 Admin on your phone -> Allow Alerts -> Refresh once so its token saves." : "")
+    );
+  } catch (e) {
+    // Non-UI context
   }
 }
 

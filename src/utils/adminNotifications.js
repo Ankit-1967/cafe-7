@@ -100,10 +100,11 @@ export async function subscribeAdminFcmPush(fcmConfig, onForegroundMessage) {
   }
 
   try {
-    const reg = (await registerAdminServiceWorker()) || (await navigator.serviceWorker.ready);
-    if (!reg) {
+    const initialReg = await registerAdminServiceWorker();
+    if (!initialReg) {
       return { success: false, error: 'Admin Service Worker could not be registered.' };
     }
+    const reg = (await navigator.serviceWorker.ready) || initialReg;
 
     const [{ getApps, initializeApp }, { getMessaging, getToken, onMessage, isSupported }] =
       await Promise.all([import('firebase/app'), import('firebase/messaging')]);
