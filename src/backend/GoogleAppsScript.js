@@ -688,9 +688,9 @@ function detectTelegramChatIds() {
   const botToken = String(settingsMap["telegram_bot_token"] || "").trim();
 
   if (!botToken) {
-    SpreadsheetApp.getUi().alert(
-      "Add 'telegram_bot_token' in the Settings tab first (from @BotFather on Telegram), then click this again."
-    );
+    const errMsg = "Add 'telegram_bot_token' in the Settings tab first (from @BotFather on Telegram), then run again.";
+    Logger.log(errMsg);
+    try { ss.toast(errMsg, "Cafe 7 Telegram", 8); } catch (e) {}
     return;
   }
 
@@ -699,7 +699,9 @@ function detectTelegramChatIds() {
   });
   const data = JSON.parse(resp.getContentText() || "{}");
   if (!data.ok || !Array.isArray(data.result)) {
-    SpreadsheetApp.getUi().alert("Telegram Bot Token invalid or API error:\n" + resp.getContentText());
+    const errMsg = "Telegram Bot Token invalid or API error: " + resp.getContentText();
+    Logger.log(errMsg);
+    try { ss.toast("Telegram token error — check Execution log", "Cafe 7 Telegram", 8); } catch (e) {}
     return;
   }
 
@@ -719,9 +721,9 @@ function detectTelegramChatIds() {
   });
 
   if (found.length === 0) {
-    SpreadsheetApp.getUi().alert(
-      "No Telegram chats found yet!\n\nOpen your Bot on BOTH phones in Telegram and tap 'Start' (send 'Hi'), then click this menu option again."
-    );
+    const warnMsg = "No Telegram chats found yet. Open your Bot in Telegram and tap Start (send 'Hi'), then run again.";
+    Logger.log(warnMsg);
+    try { ss.toast(warnMsg, "Cafe 7 Telegram", 8); } catch (e) {}
     return;
   }
 
@@ -736,10 +738,11 @@ function detectTelegramChatIds() {
     sendTelegramMessage_(botToken, f.id, "✅ <b>Cafe 7 Telegram Order Alerts Connected!</b> (" + escapeTgHtml_(f.label) + ")", adminUrl);
   });
 
-  SpreadsheetApp.getUi().alert(
-    "Saved " + found.length + " Telegram chat(s) into Settings!\n\n" +
-    found.map(function (f, idx) { return (idx + 1) + ". " + f.label + " (" + f.id + ")"; }).join("\n")
-  );
+  const summary =
+    "Saved " + found.length + " Telegram chat(s): " +
+    found.map(function (f, idx) { return (idx + 1) + ". " + f.label + " (" + f.id + ")"; }).join(" | ");
+  Logger.log(summary);
+  try { ss.toast(summary, "Cafe 7 Telegram", 10); } catch (e) {}
 }
 
 /**
@@ -773,17 +776,12 @@ function sendTestAdminAlerts() {
     .map(function (t) { return t.trim(); })
     .filter(Boolean).length;
 
-  try {
-    SpreadsheetApp.getUi().alert(
-      "Test Alert Sent!\n\n" +
-      "• Telegram chats notified: " + tgChats + "\n" +
-      "• Chrome Push Firebase keys ready: " + (fcmReady ? "YES" : "NO") + "\n" +
-      "• Chrome phone tokens registered (admin_fcm_tokens): " + fcmTokensCount +
-      (fcmTokensCount === 0 ? "\n\nTip: Open Cafe 7 Admin on your phone -> Allow Alerts -> Refresh once so its token saves." : "")
-    );
-  } catch (e) {
-    // Non-UI context
-  }
+  const logSummary =
+    "Test Alert Sent! Telegram chats notified: " + tgChats +
+    " | Chrome Push Firebase keys ready: " + (fcmReady ? "YES" : "NO") +
+    " | Chrome phone tokens (admin_fcm_tokens): " + fcmTokensCount;
+  Logger.log(logSummary);
+  try { ss.toast(logSummary, "Cafe 7 Alert Test", 10); } catch (e) {}
 }
 
 /**
