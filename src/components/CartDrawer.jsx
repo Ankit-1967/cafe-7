@@ -295,10 +295,16 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment, onDire
             const statusInfo = getOrderStatusInfo(ord.orderStatus);
             const items = parseOrderItems(ord.items, ord.itemsSummary);
             const priceInfo = getOrderPriceBreakdown(ord);
+            const isActiveOrder = !statusInfo.isCancelled && statusInfo.status !== 'COMPLETED';
+            const cardBorderClass = statusInfo.isCancelled
+              ? 'bg-rose-950/15 border-rose-500/35'
+              : isActiveOrder
+                ? 'bg-gradient-to-b from-[#241910] via-[#18120e] to-black/60 border-amber-400 ring-1 ring-amber-400/50 shadow-[0_0_18px_rgba(245,158,11,0.16)]'
+                : 'bg-emerald-950/15 border-emerald-500/35';
             return (
               <div
                 key={ord.id}
-                className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-2"
+                className={`p-3 rounded-xl border space-y-2 transition-all ${cardBorderClass}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
