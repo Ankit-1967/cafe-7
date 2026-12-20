@@ -124,6 +124,11 @@ export function normalizeWhatsAppPhone(phone, fallback = '919805505619') {
   return digits;
 }
 
+export const DEVELOPER_WHATSAPP_URL =
+  `https://wa.me/919736456873?text=${encodeURIComponent(
+    'Hi Ankit Thakur! I checked out the Cafe 7 website you developed and would like to connect with you regarding a website/project.'
+  )}`;
+
 /**
  * Parse spreadsheet boolean values ("TRUE", "FALSE", true, false, 1, 0)
  */

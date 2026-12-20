@@ -1,6 +1,6 @@
 import React, { useState, lazy, Suspense } from 'react';
 import { CafeProvider, useCafe } from './context/CafeContext';
-import { formatCafeTimeDisplay } from './utils/geoUtils';
+import { formatCafeTimeDisplay, DEVELOPER_WHATSAPP_URL } from './utils/geoUtils';
 import Header from './components/Header';
 import HeroBanner from './components/HeroBanner';
 import MenuSection from './components/MenuSection';
@@ -191,7 +191,7 @@ function CafeMain() {
                 </a>
 
                 <a
-                  href="https://ankit-thakur-portfolio.vercel.app/"
+                  href={DEVELOPER_WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-amber-300 transition-colors py-1"

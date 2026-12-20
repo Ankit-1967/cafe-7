@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useCafe } from '../context/CafeContext';
-import { formatCafeTimeDisplay } from '../utils/geoUtils';
+import { formatCafeTimeDisplay, DEVELOPER_WHATSAPP_URL } from '../utils/geoUtils';
 import {
   parseOrderItems,
   getOrderStatusInfo,
@@ -813,7 +813,7 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment, onDire
         <div className="px-4 py-2.5 bg-[#0b0908] border-t border-white/5 text-center text-[11px] text-stone-400">
           Developed by{' '}
           <a
-            href="https://ankit-thakur-portfolio.vercel.app/"
+            href={DEVELOPER_WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-amber-400 hover:text-amber-300 hover:underline transition-colors"
