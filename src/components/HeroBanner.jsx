@@ -186,11 +186,10 @@ export default function HeroBanner({ onOpenCart }) {
                   <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                     {slide.isOffer ? (
                       <span
-                        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-black backdrop-blur-md shadow-warm-amber ${
-                          slide.isUpcomingWeekend
+                        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-black backdrop-blur-md shadow-warm-amber ${slide.isUpcomingWeekend
                             ? 'bg-purple-500/20 border-purple-400/40 text-purple-200'
                             : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                        }`}
+                          }`}
                       >
                         <Tag className="w-3.5 h-3.5 text-amber-400" />
                         <span>{slide.discountText}</span>

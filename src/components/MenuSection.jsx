@@ -89,11 +89,10 @@ export default function MenuSection() {
             {activeOffers.map((offer) => (
               <SwiperSlide key={offer.code} className="!w-auto">
                 <div
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs select-none ${
-                    offer.isUpcomingWeekend
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs select-none ${offer.isUpcomingWeekend
                       ? 'bg-purple-500/15 border-purple-400/35 text-purple-100'
                       : 'bg-gradient-to-r from-amber-500/15 to-rose-600/15 border-amber-500/30 text-stone-200'
-                  }`}
+                    }`}
                 >
                   <Tag className={`w-3.5 h-3.5 flex-shrink-0 ${offer.isUpcomingWeekend ? 'text-purple-300' : 'text-amber-400'}`} />
                   <span className="whitespace-nowrap">
