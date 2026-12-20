@@ -5,10 +5,11 @@ import 'swiper/css';
 import 'swiper/css/free-mode';
 import { useCafe } from '../context/CafeContext';
 import MenuItemCard from './MenuItemCard';
+import { formatOfferDaysLabel, formatOfferShortBadge, getBannerVisibleOffers } from '../utils/offerUtils';
 import { Search, Tag, Sparkles } from 'lucide-react';
 
 export default function MenuSection() {
-  const { menuItems, categories, offers } = useCafe();
+  const { menuItems, categories, offers, offerApplyMode, todayDayCode } = useCafe();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
@@ -66,13 +67,11 @@ export default function MenuSection() {
     return matchesCategory && matchesSearch && matchesVeg;
   });
 
-  const activeOffers = (Array.isArray(offers) ? offers : []).filter(
-    (o) => o && o.isActive !== false
-  );
+  const activeOffers = getBannerVisibleOffers(offers, todayDayCode);
 
   return (
     <section id="menu-section" className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-      {/* Promo Bar / Offers Carousel (Swiper FreeMode Drag + Autoplay Rewind) */}
+      {/* Promo Bar / Offers Carousel (Today's Offers + Upcoming Weekend Offers) */}
       {activeOffers.length > 0 && (
         <div className="mb-8">
           <Swiper
@@ -89,10 +88,34 @@ export default function MenuSection() {
           >
             {activeOffers.map((offer) => (
               <SwiperSlide key={offer.code} className="!w-auto">
-                <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/15 to-rose-600/15 border border-amber-500/30 text-xs text-stone-200 select-none">
-                  <Tag className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                <div
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs select-none ${
+                    offer.isUpcomingWeekend
+                      ? 'bg-purple-500/15 border-purple-400/35 text-purple-100'
+                      : 'bg-gradient-to-r from-amber-500/15 to-rose-600/15 border-amber-500/30 text-stone-200'
+                  }`}
+                >
+                  <Tag className={`w-3.5 h-3.5 flex-shrink-0 ${offer.isUpcomingWeekend ? 'text-purple-300' : 'text-amber-400'}`} />
                   <span className="whitespace-nowrap">
-                    Use code <strong className="text-white font-mono bg-black/40 px-1.5 py-0.5 rounded border border-white/10">{offer.code}</strong>: {offer.description}
+                    {offer.isUpcomingWeekend ? (
+                      <>
+                        <strong className="text-purple-200 font-bold bg-black/40 px-1.5 py-0.5 rounded border border-purple-400/25 mr-1">
+                          {formatOfferDaysLabel(offer)} Special
+                        </strong>
+                        {formatOfferShortBadge(offer)}: {offer.description}
+                      </>
+                    ) : offerApplyMode === 'AUTO' ? (
+                      <>
+                        <strong className="text-amber-300 font-bold bg-black/40 px-1.5 py-0.5 rounded border border-amber-500/25 mr-1">
+                          Auto-Applied
+                        </strong>
+                        {formatOfferShortBadge(offer)}: {offer.description}
+                      </>
+                    ) : (
+                      <>
+                        Use code <strong className="text-white font-mono bg-black/40 px-1.5 py-0.5 rounded border border-white/10">{offer.code}</strong>: {offer.description}
+                      </>
+                    )}
                   </span>
                 </div>
               </SwiperSlide>

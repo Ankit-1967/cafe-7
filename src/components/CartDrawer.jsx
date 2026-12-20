@@ -40,6 +40,7 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment, onDire
     appliedCoupon,
     isAutoAppliedOffer,
     nextOfferHint,
+    offerApplyMode,
     applyCoupon,
     removeCoupon,
     couponError,
@@ -677,52 +678,58 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment, onDire
                 ))}
               </div>
 
-              {/* Promo Code Section */}
-              <div className="bg-[#14110f] p-3 rounded-2xl border border-amber-900/20">
-                <form onSubmit={handleApplyPromo} className="flex gap-2">
-                  <div className="relative flex-grow">
-                    <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                    <input
-                      type="text"
-                      placeholder="Enter Promo Code"
-                      value={inputCoupon}
-                      onChange={(e) => setInputCoupon(e.target.value.toUpperCase())}
-                      className="w-full bg-black/60 border border-amber-900/30 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white uppercase placeholder-stone-500 focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-xs font-bold text-amber-300 hover:text-white transition-colors"
-                  >
-                    Apply
-                  </button>
-                </form>
+              {/* Promo / Auto-Offer Section (Respects Google Sheet offer_mode: AUTO vs MANUAL) */}
+              {(offerApplyMode === 'MANUAL' || (appliedCoupon && discountAmount > 0) || nextOfferHint) && (
+                <div className="bg-[#14110f] p-3 rounded-2xl border border-amber-900/20">
+                  {offerApplyMode === 'MANUAL' && (
+                    <form onSubmit={handleApplyPromo} className="flex gap-2">
+                      <div className="relative flex-grow">
+                        <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+                        <input
+                          type="text"
+                          placeholder="Enter Promo Code"
+                          value={inputCoupon}
+                          onChange={(e) => setInputCoupon(e.target.value.toUpperCase())}
+                          className="w-full bg-black/60 border border-amber-900/30 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white uppercase placeholder-stone-500 focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="px-4 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-xs font-bold text-amber-300 hover:text-white transition-colors"
+                      >
+                        Apply
+                      </button>
+                    </form>
+                  )}
 
-                {couponError && (
-                  <p className="text-[11px] text-rose-400 mt-1.5">{couponError}</p>
-                )}
+                  {couponError && offerApplyMode === 'MANUAL' && (
+                    <p className="text-[11px] text-rose-400 mt-1.5">{couponError}</p>
+                  )}
 
-                {!appliedCoupon && nextOfferHint && (
-                  <p className="text-[11px] text-amber-300/90 mt-1.5">
-                    Add <strong>₹{Math.max(1, (Number(nextOfferHint.minOrder) || 0) - subtotal)}</strong> more to auto-apply <strong>{nextOfferHint.code}</strong> ({nextOfferHint.title})
-                  </p>
-                )}
+                  {!appliedCoupon && nextOfferHint && (
+                    <p className="text-[11px] text-amber-300/90">
+                      {nextOfferHint}
+                    </p>
+                  )}
 
-                {appliedCoupon && (
-                  <div className="mt-2 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-xs text-emerald-400">
-                    <span>
-                      {isAutoAppliedOffer ? 'Auto-Applied: ' : 'Code '}
-                      <strong>{appliedCoupon.code}</strong> (-₹{discountAmount})
-                    </span>
-                    <button
-                      onClick={removeCoupon}
-                      className="text-stone-400 hover:text-white"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
+                  {appliedCoupon && discountAmount > 0 && (
+                    <div className={`${offerApplyMode === 'MANUAL' ? 'mt-2 ' : ''}p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-xs text-emerald-400`}>
+                      <span>
+                        {isAutoAppliedOffer ? 'Auto-Applied: ' : 'Code '}
+                        <strong>{appliedCoupon.code}</strong> (-₹{discountAmount})
+                      </span>
+                      {offerApplyMode === 'MANUAL' && (
+                        <button
+                          onClick={removeCoupon}
+                          className="text-stone-400 hover:text-white"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {renderTrackAndRecentOrders()}
             </>

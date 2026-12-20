@@ -16,6 +16,7 @@ export const initialSettings = {
   upiName: "Cafe Seven",
   whatsappPhone1: "919805505619",
   whatsappPhone2: "917018654530",
+  offerMode: "AUTO",
   googleSheetUrl: "https://script.google.com/macros/s/AKfycbzNBQi_PiOMpL8ZxwuUh5exxtF54OzUQWnED6X1YYGZUM_B5vV_AGePGcbnk3oR8ElK/exec",
 };
 

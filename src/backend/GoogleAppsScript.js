@@ -997,14 +997,14 @@ function setupCafeSevenSheets() {
   // 1. Setup Menu
   populateMenuSheet_(ss);
 
-  // 2. Setup Offers (Controls Offer Slides on Website)
+  // 2. Setup Offers (Controls Offer Slides, Weekly Schedules, Category Filters & B3G1 on Website)
   let offers = ss.getSheetByName(SHEET_OFFERS);
   if (!offers) offers = ss.insertSheet(SHEET_OFFERS);
   offers.clear();
-  offers.appendRow(["code", "title", "discount_type", "value", "min_order", "max_discount", "description", "banner_image", "is_active"]);
-  offers.appendRow(["CAFE7NEW", "20% OFF Welcome Deal", "PERCENT", 20, 249, 60, "20% OFF up to ₹60 on your favorite burgers, pizza & brews", "/images/banner_offer_feast_hd.jpg", true]);
-  offers.appendRow(["FLAT50", "Flat ₹50 Super Saver", "FLAT", 50, 349, 50, "Flat ₹50 OFF on orders above ₹349 across full menu", "/images/banner_offer_feast_hd.jpg", true]);
-  offers.appendRow(["SNACK10", "10% Quick Bites Offer", "PERCENT", 10, 199, 30, "10% OFF on all sandwiches, sides and mocktails above ₹199", "/images/banner_offer_feast_hd.jpg", true]);
+  offers.appendRow(["code", "title", "discount_type", "value", "min_order", "max_discount", "description", "banner_image", "is_active", "days", "categories"]);
+  offers.appendRow(["CAFE7NEW", "20% OFF Welcome Deal", "PERCENT", 20, 249, 60, "20% OFF up to ₹60 on your favorite burgers, pizza & brews", "/images/banner_offer_feast_hd.jpg", true, "ALL", "ALL"]);
+  offers.appendRow(["FLAT50", "Flat ₹50 Super Saver", "FLAT", 50, 349, 50, "Flat ₹50 OFF on orders above ₹349 across full menu", "/images/banner_offer_feast_hd.jpg", true, "ALL", "ALL"]);
+  offers.appendRow(["SNACK10", "10% Quick Bites Offer", "PERCENT", 10, 199, 30, "10% OFF on all sandwiches, sides and mocktails above ₹199", "/images/banner_offer_feast_hd.jpg", true, "ALL", "ALL"]);
 
   // 3. Setup Banners (Controls Ambiance Slides on Website)
   let banners = ss.getSheetByName(SHEET_BANNERS);
@@ -1054,6 +1054,7 @@ function setupCafeSevenSheets() {
   settings.appendRow(["upi_name", "Cafe Seven"]);
   settings.appendRow(["whatsapp_phone_1", "919805505619"]);
   settings.appendRow(["whatsapp_phone_2", "917018654530"]);
+  settings.appendRow(["offer_mode", "AUTO"]);
   settings.appendRow(["admin_password", "cafe7admin"]);
   settings.appendRow(["order_retention_days", DEFAULT_ORDER_RETENTION_DAYS]);
 

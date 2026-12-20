@@ -5,6 +5,12 @@ import 'swiper/css';
 import { useCafe } from '../context/CafeContext';
 import { formatCafeTimeDisplay, resolveAssetUrl } from '../utils/geoUtils';
 import {
+  formatOfferCategoriesLabel,
+  formatOfferDaysLabel,
+  formatOfferShortBadge,
+  getBannerVisibleOffers,
+} from '../utils/offerUtils';
+import {
   ChevronRight,
   QrCode,
   Clock,
@@ -18,7 +24,7 @@ import {
 } from 'lucide-react';
 
 export default function HeroBanner({ onOpenCart }) {
-  const { tableNumber, settings, banners, offers, applyCoupon } = useCafe();
+  const { tableNumber, settings, banners, offers, offerApplyMode, todayDayCode, applyCoupon } = useCafe();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [copiedCode, setCopiedCode] = useState(null);
   const swiperRef = useRef(null);
@@ -78,33 +84,40 @@ export default function HeroBanner({ onOpenCart }) {
       });
     }
 
-    // 2. Active Offer Slides (From Google Sheet or Default)
-    if (Array.isArray(offers)) {
-      offers.filter(o => o.isActive !== false).forEach((offer) => {
-        const discountText = offer.discountType === 'PERCENT'
-          ? `${offer.value}% OFF`
-          : `FLAT ₹${offer.value} OFF`;
+    // 2. Day-aware Today Offers + Upcoming Weekend Offers (From Google Sheet or Default)
+    const bannerOffers = getBannerVisibleOffers(offers, todayDayCode);
+    bannerOffers.forEach((offer) => {
+      const discountText = formatOfferShortBadge(offer);
+      const daysLabel = formatOfferDaysLabel(offer);
+      const catLabel = formatOfferCategoriesLabel(offer);
+      const isUpcoming = Boolean(offer.isUpcomingWeekend);
+      const scopeHint = catLabel ? ` on ${catLabel}` : '';
 
-        list.push({
-          id: `offer-${offer.code}`,
-          isOffer: true,
-          offerCode: offer.code,
-          discountText,
-          minOrder: offer.minOrder,
-          title: `SPECIAL DEAL: ${discountText}`,
-          subtitle: offer.title || `Save with code ${offer.code}`,
-          description: offer.description || `Get ${discountText} on your favorite food and coffee. Min order ₹${offer.minOrder}.`,
-          image: resolveAssetUrl(offer.banner_image || './images/banner_offer_feast_hd.jpg'),
-          badge: 'Exclusive Offer',
-          tag: `Code: ${offer.code}`,
-          buttonText: `Apply ${offer.code} & Order`,
-          buttonLink: '#menu-section',
-        });
+      list.push({
+        id: `offer-${offer.code}`,
+        isOffer: true,
+        isLiveToday: Boolean(offer.isLiveToday),
+        isUpcomingWeekend: isUpcoming,
+        daysLabel,
+        catLabel,
+        offerCode: offer.code,
+        discountText,
+        minOrder: offer.minOrder,
+        title: isUpcoming ? `WEEKEND SPECIAL: ${discountText}` : `SPECIAL DEAL: ${discountText}`,
+        subtitle: offer.title || `${discountText}${scopeHint}`,
+        description:
+          offer.description ||
+          `${discountText}${scopeHint}${offer.minOrder > 0 ? ` on orders ₹${offer.minOrder}+` : ''}.`,
+        image: resolveAssetUrl(offer.banner_image || './images/banner_offer_feast_hd.jpg'),
+        badge: isUpcoming ? `Upcoming • ${daysLabel}` : 'Live Today',
+        tag: offerApplyMode === 'AUTO' ? (isUpcoming ? daysLabel : 'Auto-Applied') : `Code: ${offer.code}`,
+        buttonText: `Apply ${offer.code} & Order`,
+        buttonLink: '#menu-section',
       });
-    }
+    });
 
     return list;
-  }, [banners, offers]);
+  }, [banners, offers, todayDayCode, offerApplyMode]);
 
   const handleApplyOffer = (code) => {
     applyCoupon(code);
@@ -172,11 +185,21 @@ export default function HeroBanner({ onOpenCart }) {
                   {/* Slide Category & Badges */}
                   <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                     {slide.isOffer ? (
-                      <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-xs font-black text-amber-300 backdrop-blur-md shadow-warm-amber">
+                      <span
+                        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-black backdrop-blur-md shadow-warm-amber ${
+                          slide.isUpcomingWeekend
+                            ? 'bg-purple-500/20 border-purple-400/40 text-purple-200'
+                            : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                        }`}
+                      >
                         <Tag className="w-3.5 h-3.5 text-amber-400" />
                         <span>{slide.discountText}</span>
-                        <span className="text-[10px] text-amber-200/80 font-mono bg-black/40 px-1.5 py-0.5 rounded">
-                          {slide.offerCode}
+                        <span className="text-[10px] text-amber-200/90 font-mono bg-black/40 px-1.5 py-0.5 rounded">
+                          {slide.isUpcomingWeekend
+                            ? `UPCOMING • ${slide.daysLabel.toUpperCase()}`
+                            : offerApplyMode === 'AUTO'
+                              ? `AUTO • ${slide.daysLabel.toUpperCase()}`
+                              : slide.offerCode}
                         </span>
                       </span>
                     ) : (
@@ -202,7 +225,11 @@ export default function HeroBanner({ onOpenCart }) {
                   {/* Main Headline */}
                   <div className="space-y-2">
                     <p className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-amber-400">
-                      {slide.isOffer ? 'Exclusive Offer • Cafe Seven' : 'Welcome to Cafe Seven, Amb'}
+                      {slide.isOffer
+                        ? slide.isUpcomingWeekend
+                          ? `Upcoming Weekend Special (${slide.daysLabel}) • Cafe Seven`
+                          : `Live Today${slide.catLabel ? ` • ${slide.catLabel}` : ''} • Cafe Seven`
+                        : 'Welcome to Cafe Seven, Amb'}
                     </p>
                     {idx === 0 ? (
                       <h1 className="font-display font-black text-3xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.08] drop-shadow-md">
@@ -229,32 +256,57 @@ export default function HeroBanner({ onOpenCart }) {
                   {/* Banner Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
                     {slide.isOffer ? (
-                      <>
-                        <button
-                          onClick={() => handleApplyOffer(slide.offerCode)}
-                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-rose-600 hover:opacity-95 text-white font-extrabold text-sm flex items-center gap-2 shadow-warm-amber transition-all active:scale-95"
-                        >
-                          {copiedCode === slide.offerCode ? (
-                            <>
-                              <Check className="w-4 h-4 text-white" />
-                              <span>Coupon Applied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Tag className="w-4 h-4" />
-                              <span>Apply Code {slide.offerCode}</span>
-                            </>
-                          )}
-                        </button>
-
+                      slide.isUpcomingWeekend ? (
+                        <>
+                          <span className="px-5 py-3.5 rounded-2xl bg-purple-500/20 border border-purple-400/40 text-purple-200 font-extrabold text-sm flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-purple-300" />
+                            <span>Valid on {slide.daysLabel}</span>
+                          </span>
+                          <a
+                            href="#menu-section"
+                            className="px-5 py-3.5 rounded-2xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white font-bold text-sm flex items-center gap-2 transition-all hover:border-amber-400/50 active:scale-95"
+                          >
+                            <span>Explore Menu</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </a>
+                        </>
+                      ) : offerApplyMode === 'AUTO' ? (
                         <a
                           href="#menu-section"
-                          className="px-5 py-3.5 rounded-2xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white font-bold text-sm flex items-center gap-2 transition-all hover:border-amber-400/50 active:scale-95"
+                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-rose-600 hover:opacity-95 text-white font-extrabold text-sm flex items-center gap-2 shadow-warm-amber transition-all active:scale-95"
                         >
-                          <span>Browse Menu</span>
+                          <Tag className="w-4 h-4" />
+                          <span>Order &amp; Auto-Save</span>
                           <ChevronRight className="w-4 h-4" />
                         </a>
-                      </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => handleApplyOffer(slide.offerCode)}
+                            className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-rose-600 hover:opacity-95 text-white font-extrabold text-sm flex items-center gap-2 shadow-warm-amber transition-all active:scale-95"
+                          >
+                            {copiedCode === slide.offerCode ? (
+                              <>
+                                <Check className="w-4 h-4 text-white" />
+                                <span>Coupon Applied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Tag className="w-4 h-4" />
+                                <span>Apply Code {slide.offerCode}</span>
+                              </>
+                            )}
+                          </button>
+
+                          <a
+                            href="#menu-section"
+                            className="px-5 py-3.5 rounded-2xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white font-bold text-sm flex items-center gap-2 transition-all hover:border-amber-400/50 active:scale-95"
+                          >
+                            <span>Browse Menu</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </a>
+                        </>
+                      )
                     ) : (
                       <>
                         <a

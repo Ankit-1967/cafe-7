@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { initialMenuItems, initialCategories, initialOffers, initialBanners, initialSettings, MENU_VERSION } from '../data/mockData';
 import {
   isCafeCurrentlyOpen,
@@ -10,6 +10,18 @@ import {
   normalizeCategoryId,
   normalizeWhatsAppPhone,
 } from '../utils/geoUtils';
+import {
+  computeOfferDiscount,
+  findBestActiveOffer,
+  formatOfferShortBadge,
+  getNextOfferHint,
+  getTodayIstDayCode,
+  isBuyXGetYOffer,
+  isOfferActiveToday,
+  normalizeOfferMode,
+  parseOfferCategories,
+  parseOfferDays,
+} from '../utils/offerUtils';
 
 const CATEGORY_FALLBACKS = {
   pizza: './images/3d_pizza_real.jpg',
@@ -72,33 +84,6 @@ function writeStorageJson(key, value) {
   } catch {
     // Ignore storage quota errors
   }
-}
-
-function computeOfferDiscount(offer, subtotal) {
-  if (!offer || !offer.isActive || subtotal <= 0 || subtotal < (Number(offer.minOrder) || 0)) {
-    return 0;
-  }
-  const type = String(offer.discountType || 'PERCENT').toUpperCase();
-  const value = Number(offer.value) || 0;
-  if (type === 'PERCENT') {
-    const maxDisc = Number(offer.maxDiscount) || Infinity;
-    return Math.min(subtotal, Math.round((subtotal * value) / 100), maxDisc);
-  }
-  return Math.min(subtotal, value);
-}
-
-function findBestActiveOffer(offersList, subtotal) {
-  if (!Array.isArray(offersList) || subtotal <= 0) return null;
-  let best = null;
-  let bestDiscount = 0;
-  for (const offer of offersList) {
-    const disc = computeOfferDiscount(offer, subtotal);
-    if (disc > bestDiscount) {
-      bestDiscount = disc;
-      best = offer;
-    }
-  }
-  return best;
 }
 
 export function CafeProvider({ children }) {
@@ -213,21 +198,32 @@ export function CafeProvider({ children }) {
         }
       }
 
-      // 2. Process Offers
+      // 2. Process Offers (supports day-of-week schedule, category filters & Buy X Get Y)
       if (Array.isArray(data.offers)) {
         const validOffers = data.offers.filter((offer) => offer && String(offer.code || offer.Code || '').trim() !== '');
         if (validOffers.length > 0) {
-          const formattedOffers = validOffers.map((offer) => ({
-            code: String(offer.code || offer.Code || '').toUpperCase(),
-            title: offer.title || offer.Title || `${offer.code} Offer`,
-            discountType: String(offer.discount_type || offer.discountType || 'PERCENT').toUpperCase(),
-            value: Number(offer.value || offer.Value) || 10,
-            minOrder: Number(offer.min_order || offer.minOrder || offer['Min Order']) || 199,
-            maxDiscount: Number(offer.max_discount || offer.maxDiscount || offer['Max Discount']) || 50,
-            description: offer.description || offer.Description || '',
-            banner_image: normalizeImageUrl(offer.banner_image || offer.image || offer.Image, '/images/banner_offer_feast_hd.jpg'),
-            isActive: parseSheetBool(offer.is_active ?? offer.isActive, true),
-          }));
+          const formattedOffers = validOffers.map((offer) => {
+            const discountType = String(offer.discount_type || offer.discountType || 'PERCENT').trim().toUpperCase();
+            const isBxgY = isBuyXGetYOffer({ discountType });
+            const rawMin = offer.min_order ?? offer.minOrder ?? offer['Min Order'];
+            const rawMax = offer.max_discount ?? offer.maxDiscount ?? offer['Max Discount'];
+            const hasExplicitMin = rawMin !== undefined && String(rawMin).trim() !== '';
+            const hasExplicitMax = rawMax !== undefined && String(rawMax).trim() !== '';
+
+            return {
+              code: String(offer.code || offer.Code || '').trim().toUpperCase(),
+              title: offer.title || offer.Title || `${offer.code} Offer`,
+              discountType,
+              value: Number(offer.value ?? offer.Value) || (isBxgY ? 3 : 10),
+              minOrder: hasExplicitMin ? Math.max(0, Number(rawMin) || 0) : (isBxgY ? 0 : 199),
+              maxDiscount: hasExplicitMax ? Math.max(0, Number(rawMax) || 0) : (isBxgY ? 0 : 50),
+              description: offer.description || offer.Description || '',
+              banner_image: normalizeImageUrl(offer.banner_image || offer.image || offer.Image, '/images/banner_offer_feast_hd.jpg'),
+              isActive: parseSheetBool(offer.is_active ?? offer.isActive, true),
+              days: parseOfferDays(offer.days ?? offer.Days ?? offer.day ?? ''),
+              categories: parseOfferCategories(offer.categories ?? offer.category ?? offer.Categories ?? offer.Category ?? ''),
+            };
+          });
           setOffers(formattedOffers);
         }
       }
@@ -267,6 +263,7 @@ export function CafeProvider({ children }) {
           ...(data.settings.max_delivery_radius_km ? { maxDeliveryRadiusKm: Number(data.settings.max_delivery_radius_km) } : {}),
           ...(data.settings.whatsapp_phone_1 ? { whatsappPhone1: normalizeWhatsAppPhone(data.settings.whatsapp_phone_1) } : {}),
           ...(data.settings.whatsapp_phone_2 ? { whatsappPhone2: normalizeWhatsAppPhone(data.settings.whatsapp_phone_2) } : {}),
+          offerMode: normalizeOfferMode(data.settings.offer_mode),
           ...(data.settings.is_store_open !== undefined ? { isStoreOpen: parseSheetBool(data.settings.is_store_open, true) } : {}),
         }));
       } else {
@@ -597,10 +594,19 @@ export function CafeProvider({ children }) {
     return false;
   };
 
-  // Bill calculations
+  // Bill & Offer calculations (respects Sheet offer_mode = AUTO | MANUAL, days & category filters)
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const offerApplyMode = normalizeOfferMode(settings.offerMode);
+  const todayDayCode = getTodayIstDayCode();
+  const menuItemsById = useMemo(() => {
+    const map = new Map();
+    for (const item of Array.isArray(menuItems) ? menuItems : []) {
+      if (item?.id) map.set(String(item.id), item);
+    }
+    return map;
+  }, [menuItems]);
 
-  // Automatically pick the highest-saving active offer when cart subtotal qualifies
+  // Synchronize applied offer according to AUTO vs MANUAL mode
   useEffect(() => {
     if (cart.length === 0 || subtotal <= 0) {
       if (appliedCoupon) setAppliedCoupon(null);
@@ -609,17 +615,25 @@ export function CafeProvider({ children }) {
       return;
     }
 
-    if (isManualCoupon && appliedCoupon) {
-      const stillValid =
-        offers.some((o) => o.code === appliedCoupon.code && o.isActive) &&
-        subtotal >= (Number(appliedCoupon.minOrder) || 0);
-      if (stillValid) return;
-      setIsManualCoupon(false);
+    if (offerApplyMode === 'MANUAL') {
+      if (appliedCoupon) {
+        const matched = offers.find((o) => o.code === appliedCoupon.code);
+        const validDiscount = matched
+          ? computeOfferDiscount(matched, cart, subtotal, todayDayCode, menuItemsById)
+          : 0;
+        if (validDiscount <= 0) {
+          setAppliedCoupon(null);
+          setIsManualCoupon(false);
+        }
+      }
+      return;
     }
 
-    if (autoOfferDismissed) return;
+    // Strict AUTO mode: always pick best active offer for today & cart categories; block manual overrides
+    if (isManualCoupon) setIsManualCoupon(false);
+    if (autoOfferDismissed) setAutoOfferDismissed(false);
 
-    const bestOffer = findBestActiveOffer(offers, subtotal);
+    const bestOffer = findBestActiveOffer(offers, cart, subtotal, todayDayCode, menuItemsById);
     if (!bestOffer) {
       if (appliedCoupon) setAppliedCoupon(null);
       return;
@@ -627,21 +641,30 @@ export function CafeProvider({ children }) {
     if (
       !appliedCoupon ||
       appliedCoupon.code !== bestOffer.code ||
-      computeOfferDiscount(appliedCoupon, subtotal) !== computeOfferDiscount(bestOffer, subtotal)
+      computeOfferDiscount(appliedCoupon, cart, subtotal, todayDayCode, menuItemsById) !==
+      computeOfferDiscount(bestOffer, cart, subtotal, todayDayCode, menuItemsById)
     ) {
       setAppliedCoupon(bestOffer);
       setCouponError('');
     }
-  }, [cart.length, subtotal, offers, appliedCoupon, isManualCoupon, autoOfferDismissed]);
+  }, [
+    cart,
+    subtotal,
+    offers,
+    appliedCoupon,
+    isManualCoupon,
+    autoOfferDismissed,
+    offerApplyMode,
+    todayDayCode,
+    menuItemsById,
+  ]);
 
   // Calculate Discount cleanly from applied offer
-  const discountAmount = computeOfferDiscount(appliedCoupon, subtotal);
-  const isAutoAppliedOffer = Boolean(appliedCoupon && !isManualCoupon && discountAmount > 0);
+  const discountAmount = computeOfferDiscount(appliedCoupon, cart, subtotal, todayDayCode, menuItemsById);
+  const isAutoAppliedOffer = Boolean(offerApplyMode === 'AUTO' && appliedCoupon && discountAmount > 0);
   const nextOfferHint =
-    !appliedCoupon && subtotal > 0
-      ? offers
-        .filter((o) => o && o.isActive && (Number(o.minOrder) || 0) > subtotal)
-        .sort((a, b) => (Number(a.minOrder) || 0) - (Number(b.minOrder) || 0))[0] || null
+    !appliedCoupon && subtotal > 0 && offerApplyMode === 'AUTO'
+      ? getNextOfferHint(offers, cart, subtotal, todayDayCode, menuItemsById)
       : null;
 
   // Delivery Fee Calculation
@@ -657,9 +680,13 @@ export function CafeProvider({ children }) {
   const totalAmount = Math.max(0, subtotal - discountAmount + deliveryCharge);
   const isUpiEnabled = Boolean(String(settings.upiId || '').trim());
 
-  // Apply Coupon Action
+  // Apply Coupon Action (only active when Settings offer_mode = MANUAL)
   const applyCoupon = (codeStr) => {
     setCouponError('');
+    if (offerApplyMode !== 'MANUAL') {
+      setCouponError('Offers apply automatically. Manual promo codes are disabled.');
+      return false;
+    }
     const code = codeStr.trim().toUpperCase();
     const offer = offers.find((o) => o.code === code && o.isActive);
 
@@ -668,8 +695,15 @@ export function CafeProvider({ children }) {
       return false;
     }
 
-    if (subtotal < offer.minOrder) {
-      setCouponError(`Min order of ₹${offer.minOrder} required for ${code}.`);
+    if (!isOfferActiveToday(offer, todayDayCode)) {
+      setCouponError(`${code} is only valid on scheduled day(s).`);
+      return false;
+    }
+
+    if (computeOfferDiscount(offer, cart, subtotal, todayDayCode, menuItemsById) <= 0) {
+      setCouponError(
+        `Add qualifying items (${formatOfferShortBadge(offer)}) or min ₹${offer.minOrder || 0} for ${code}.`
+      );
       return false;
     }
 
@@ -1155,6 +1189,8 @@ export function CafeProvider({ children }) {
         appliedCoupon,
         isAutoAppliedOffer,
         nextOfferHint,
+        offerApplyMode,
+        todayDayCode,
         applyCoupon,
         removeCoupon,
         couponError,
