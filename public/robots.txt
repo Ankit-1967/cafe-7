@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /cafe-7/admin
 Disallow: /*?admin=
 
-Sitemap: https://ankit-1967.github.io/cafe-7/sitemap.xml
+Sitemap: https://cafe-7-amb.vercel.app/sitemap.xml

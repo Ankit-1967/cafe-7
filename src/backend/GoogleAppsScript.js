@@ -668,7 +668,7 @@ function sendTelegramOrderAlert_(order, settingsMap) {
       "💵 <b>Total:</b> ₹" + total + "\n" +
       "💳 " + payLine;
 
-    const adminUrl = String(settingsMap["admin_panel_url"] || "https://ankit-1967.github.io/cafe-7/?admin=1").trim();
+    const adminUrl = String(settingsMap["admin_panel_url"] || "https://cafe-7-amb.vercel.app/?admin=1").trim();
     chatIds.forEach(function (cid) {
       sendTelegramMessage_(botToken, cid, msg, adminUrl);
     });
@@ -747,7 +747,7 @@ function detectTelegramChatIds() {
     upsertSettingRow_(settingsSheet, "telegram_chat_ids", mergedIds.slice(2).join(","));
   }
 
-  const adminUrl = String(settingsMap["admin_panel_url"] || "https://ankit-1967.github.io/cafe-7/?admin=1").trim();
+  const adminUrl = String(settingsMap["admin_panel_url"] || "https://cafe-7-amb.vercel.app/?admin=1").trim();
   const notifyList = newlyAdded.length > 0 ? newlyAdded : found;
   notifyList.forEach(function (f) {
     sendTelegramMessage_(botToken, f.id, "✅ <b>Cafe 7 Telegram Order Alerts Connected!</b> (" + escapeTgHtml_(f.label) + ")", adminUrl);

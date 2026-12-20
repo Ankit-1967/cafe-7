@@ -6,12 +6,12 @@ Everything you need to run **Cafe 7** day-to-day from your **Google Sheet** — 
 
 ## 1. All Important Links
 
-| Purpose | Live URL (GitHub Pages) | Vercel URL Pattern (Replace Domain Later) |
+| Purpose | Live URL (Vercel — Primary) | GitHub Pages Backup |
 | :--- | :--- | :--- |
-| **Customer Website (Menu & Ordering)** | `https://ankit-1967.github.io/cafe-7/` | `https://YOUR-SITE.vercel.app/` |
-| **Admin Counter / Kitchen PWA** | `https://ankit-1967.github.io/cafe-7/?admin=1` | `https://YOUR-SITE.vercel.app/?admin=1` *(or `/admin`)* |
-| **Sitemap (for Google Search Console)** | `https://ankit-1967.github.io/cafe-7/sitemap.xml` | `https://YOUR-SITE.vercel.app/sitemap.xml` |
-| **Robots.txt** | `https://ankit-1967.github.io/cafe-7/robots.txt` | `https://YOUR-SITE.vercel.app/robots.txt` |
+| **Customer Website (Menu & Ordering)** | `https://cafe-7-amb.vercel.app/` | `https://ankit-1967.github.io/cafe-7/` |
+| **Admin Counter / Kitchen PWA** | `https://cafe-7-amb.vercel.app/?admin=1` *(or `/admin`)* | `https://ankit-1967.github.io/cafe-7/?admin=1` |
+| **Sitemap (for Google Search Console)** | `https://cafe-7-amb.vercel.app/sitemap.xml` | `https://ankit-1967.github.io/cafe-7/sitemap.xml` |
+| **Robots.txt** | `https://cafe-7-amb.vercel.app/robots.txt` | `https://ankit-1967.github.io/cafe-7/robots.txt` |
 
 ---
 
@@ -20,20 +20,20 @@ Everything you need to run **Cafe 7** day-to-day from your **Google Sheet** — 
 Opening any `?table=` (or `?t=`) link automatically turns on **Dine-In** mode for that table (`6 hours` cached) and shows **Table #X Active** on the customer's phone. Without a table link, customers see **Takeaway** and **Delivery** only.
 
 ### Ready-to-Use Table Links (Tables 1–12)
-| Table | Live URL (GitHub Pages) | Vercel URL Pattern |
-| :--- | :--- | :--- |
-| **Table 1** | `https://ankit-1967.github.io/cafe-7/?table=1` | `https://YOUR-SITE.vercel.app/?table=1` |
-| **Table 2** | `https://ankit-1967.github.io/cafe-7/?table=2` | `https://YOUR-SITE.vercel.app/?table=2` |
-| **Table 3** | `https://ankit-1967.github.io/cafe-7/?table=3` | `https://YOUR-SITE.vercel.app/?table=3` |
-| **Table 4** | `https://ankit-1967.github.io/cafe-7/?table=4` | `https://YOUR-SITE.vercel.app/?table=4` |
-| **Table 5** | `https://ankit-1967.github.io/cafe-7/?table=5` | `https://YOUR-SITE.vercel.app/?table=5` |
-| **Table 6** | `https://ankit-1967.github.io/cafe-7/?table=6` | `https://YOUR-SITE.vercel.app/?table=6` |
-| **Table 7** | `https://ankit-1967.github.io/cafe-7/?table=7` | `https://YOUR-SITE.vercel.app/?table=7` |
-| **Table 8** | `https://ankit-1967.github.io/cafe-7/?table=8` | `https://YOUR-SITE.vercel.app/?table=8` |
-| **Table 9** | `https://ankit-1967.github.io/cafe-7/?table=9` | `https://YOUR-SITE.vercel.app/?table=9` |
-| **Table 10** | `https://ankit-1967.github.io/cafe-7/?table=10` | `https://YOUR-SITE.vercel.app/?table=10` |
-| **Table 11** | `https://ankit-1967.github.io/cafe-7/?table=11` | `https://YOUR-SITE.vercel.app/?table=11` |
-| **Table 12** | `https://ankit-1967.github.io/cafe-7/?table=12` | `https://YOUR-SITE.vercel.app/?table=12` |
+| Table | Live Vercel URL (Primary for QR Print) |
+| :--- | :--- |
+| **Table 1** | `https://cafe-7-amb.vercel.app/?table=1` |
+| **Table 2** | `https://cafe-7-amb.vercel.app/?table=2` |
+| **Table 3** | `https://cafe-7-amb.vercel.app/?table=3` |
+| **Table 4** | `https://cafe-7-amb.vercel.app/?table=4` |
+| **Table 5** | `https://cafe-7-amb.vercel.app/?table=5` |
+| **Table 6** | `https://cafe-7-amb.vercel.app/?table=6` |
+| **Table 7** | `https://cafe-7-amb.vercel.app/?table=7` |
+| **Table 8** | `https://cafe-7-amb.vercel.app/?table=8` |
+| **Table 9** | `https://cafe-7-amb.vercel.app/?table=9` |
+| **Table 10** | `https://cafe-7-amb.vercel.app/?table=10` |
+| **Table 11** | `https://cafe-7-amb.vercel.app/?table=11` |
+| **Table 12** | `https://cafe-7-amb.vercel.app/?table=12` |
 
 > **Tip:** Custom names like `?table=VIP` or `?table=Outdoor1` also work. Print fresh QR codes once your final Vercel URL is live.
 

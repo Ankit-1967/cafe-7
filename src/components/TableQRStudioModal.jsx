@@ -16,8 +16,8 @@ import {
 
 export default function TableQRStudioModal({ isOpen, onClose }) {
   const [tableNumber, setTableNumber] = useState(1);
-  const [baseDomainType, setBaseDomainType] = useState('wifi'); // 'wifi' | 'localhost' | 'custom'
-  const [customDomain, setCustomDomain] = useState('https://cafe-seven.vercel.app');
+  const [baseDomainType, setBaseDomainType] = useState('custom'); // 'wifi' | 'localhost' | 'custom'
+  const [customDomain, setCustomDomain] = useState('https://cafe-7-amb.vercel.app');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const printCardRef = useRef(null);
