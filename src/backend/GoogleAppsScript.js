@@ -690,7 +690,7 @@ function detectTelegramChatIds() {
   if (!botToken) {
     const errMsg = "Add 'telegram_bot_token' in the Settings tab first (from @BotFather on Telegram), then run again.";
     Logger.log(errMsg);
-    try { ss.toast(errMsg, "Cafe 7 Telegram", 8); } catch (e) {}
+    try { ss.toast(errMsg, "Cafe 7 Telegram", 8); } catch (e) { }
     return;
   }
 
@@ -701,7 +701,7 @@ function detectTelegramChatIds() {
   if (!data.ok || !Array.isArray(data.result)) {
     const errMsg = "Telegram Bot Token invalid or API error: " + resp.getContentText();
     Logger.log(errMsg);
-    try { ss.toast("Telegram token error — check Execution log", "Cafe 7 Telegram", 8); } catch (e) {}
+    try { ss.toast("Telegram token error — check Execution log", "Cafe 7 Telegram", 8); } catch (e) { }
     return;
   }
 
@@ -723,7 +723,7 @@ function detectTelegramChatIds() {
   if (found.length === 0) {
     const warnMsg = "No Telegram chats found yet. Open your Bot in Telegram and tap Start (send 'Hi'), then run again.";
     Logger.log(warnMsg);
-    try { ss.toast(warnMsg, "Cafe 7 Telegram", 8); } catch (e) {}
+    try { ss.toast(warnMsg, "Cafe 7 Telegram", 8); } catch (e) { }
     return;
   }
 
@@ -757,7 +757,7 @@ function detectTelegramChatIds() {
     "Total active Telegram chats: " + mergedIds.length + " (" +
     (newlyAdded.length > 0 ? "Added " + newlyAdded.length + " new" : "All already saved") + ")";
   Logger.log(summary);
-  try { ss.toast(summary, "Cafe 7 Telegram", 10); } catch (e) {}
+  try { ss.toast(summary, "Cafe 7 Telegram", 10); } catch (e) { }
 }
 
 /**
@@ -796,7 +796,7 @@ function sendTestAdminAlerts() {
     " | Chrome Push Firebase keys ready: " + (fcmReady ? "YES" : "NO") +
     " | Chrome phone tokens (admin_fcm_tokens): " + fcmTokensCount;
   Logger.log(logSummary);
-  try { ss.toast(logSummary, "Cafe 7 Alert Test", 10); } catch (e) {}
+  try { ss.toast(logSummary, "Cafe 7 Alert Test", 10); } catch (e) { }
 }
 
 /**

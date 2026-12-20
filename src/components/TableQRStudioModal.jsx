@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
-import { 
-  X, 
-  QrCode, 
-  Download, 
-  Copy, 
-  Check, 
-  ExternalLink, 
-  Printer, 
-  Sparkles, 
-  Wifi, 
-  Globe, 
-  Smartphone 
+import {
+  X,
+  QrCode,
+  Download,
+  Copy,
+  Check,
+  ExternalLink,
+  Printer,
+  Sparkles,
+  Wifi,
+  Globe,
+  Smartphone
 } from 'lucide-react';
 
 export default function TableQRStudioModal({ isOpen, onClose }) {
@@ -76,7 +76,7 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-2xl rounded-3xl bg-[#14110f] border border-amber-900/30 p-6 shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
-        
+
         {/* Subtle Ambient Glow */}
         <div className="absolute top-0 right-0 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -109,10 +109,10 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
 
         {/* Studio Content Grid */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          
+
           {/* Left: Controls & Selector (6 cols) */}
           <div className="md:col-span-6 space-y-5">
-            
+
             {/* Table Number Selector */}
             <div>
               <label className="block text-xs font-bold text-stone-300 mb-2">
@@ -124,11 +124,10 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
                     key={num}
                     type="button"
                     onClick={() => setTableNumber(num)}
-                    className={`py-2 rounded-xl text-xs font-extrabold transition-all ${
-                      tableNumber === num
+                    className={`py-2 rounded-xl text-xs font-extrabold transition-all ${tableNumber === num
                         ? 'bg-amber-500 text-black shadow-warm-amber scale-105'
                         : 'bg-white/5 hover:bg-white/10 text-stone-300 border border-white/5'
-                    }`}
+                      }`}
                   >
                     #{num}
                   </button>
@@ -141,16 +140,15 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
               <label className="block text-xs font-bold text-stone-300 mb-1.5">
                 QR Destination URL:
               </label>
-              
+
               <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/60 border border-white/10 text-xs font-semibold mb-2">
                 <button
                   type="button"
                   onClick={() => setBaseDomainType('wifi')}
-                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
-                    baseDomainType === 'wifi'
+                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${baseDomainType === 'wifi'
                       ? 'bg-amber-500 text-black font-extrabold shadow-warm-amber'
                       : 'text-stone-400 hover:text-white'
-                  }`}
+                    }`}
                   title="Phone can scan this on same Wi-Fi"
                 >
                   <Wifi className="w-3.5 h-3.5" />
@@ -160,11 +158,10 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
                 <button
                   type="button"
                   onClick={() => setBaseDomainType('localhost')}
-                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
-                    baseDomainType === 'localhost'
+                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${baseDomainType === 'localhost'
                       ? 'bg-amber-500 text-black font-extrabold shadow-warm-amber'
                       : 'text-stone-400 hover:text-white'
-                  }`}
+                    }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Local</span>
@@ -173,11 +170,10 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
                 <button
                   type="button"
                   onClick={() => setBaseDomainType('custom')}
-                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
-                    baseDomainType === 'custom'
+                  className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${baseDomainType === 'custom'
                       ? 'bg-amber-500 text-black font-extrabold shadow-warm-amber'
                       : 'text-stone-400 hover:text-white'
-                  }`}
+                    }`}
                 >
                   <Globe className="w-3.5 h-3.5" />
                   <span>Public</span>
@@ -248,7 +244,7 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
 
           {/* Right: Print-Ready Acrylic Table Tent Stand Card (6 cols) */}
           <div className="md:col-span-6 flex justify-center">
-            <div 
+            <div
               ref={printCardRef}
               className="relative w-full max-w-xs rounded-2xl bg-white text-black p-5 shadow-2xl flex flex-col items-center text-center border-4 border-amber-500/80"
             >
