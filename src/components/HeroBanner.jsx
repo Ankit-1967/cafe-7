@@ -187,13 +187,13 @@ export default function HeroBanner({ onOpenCart }) {
                     {slide.isOffer ? (
                       <span
                         className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-black backdrop-blur-md shadow-warm-amber ${slide.isUpcomingWeekend
-                            ? 'bg-purple-500/20 border-purple-400/40 text-purple-200'
+                            ? 'bg-purple-500/20 border-purple-400/40 text-white'
                             : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                           }`}
                       >
-                        <Tag className="w-3.5 h-3.5 text-amber-400" />
+                        <Tag className={`w-3.5 h-3.5 ${slide.isUpcomingWeekend ? 'text-white' : 'text-amber-400'}`} />
                         <span>{slide.discountText}</span>
-                        <span className="text-[10px] text-amber-200/90 font-mono bg-black/40 px-1.5 py-0.5 rounded">
+                        <span className={`text-[10px] font-mono bg-black/40 px-1.5 py-0.5 rounded ${slide.isUpcomingWeekend ? 'text-white' : 'text-amber-200/90'}`}>
                           {slide.isUpcomingWeekend
                             ? `UPCOMING • ${slide.daysLabel.toUpperCase()}`
                             : offerApplyMode === 'AUTO'
@@ -257,8 +257,8 @@ export default function HeroBanner({ onOpenCart }) {
                     {slide.isOffer ? (
                       slide.isUpcomingWeekend ? (
                         <>
-                          <span className="px-5 py-3.5 rounded-2xl bg-purple-500/20 border border-purple-400/40 text-purple-200 font-extrabold text-sm flex items-center gap-2">
-                            <Clock className="w-4 h-4 text-purple-300" />
+                          <span className="px-5 py-3.5 rounded-2xl bg-purple-500/20 border border-purple-400/40 text-white font-extrabold text-sm flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-white" />
                             <span>Valid on {slide.daysLabel}</span>
                           </span>
                           <a
