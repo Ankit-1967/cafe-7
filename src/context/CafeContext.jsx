@@ -318,8 +318,14 @@ export function CafeProvider({ children }) {
     return () => clearInterval(timer);
   }, [settings]);
 
-  // 3. Table Detection from QR Code URL Parameter (?table=5 or ?t=5) + 6h cache
-  // Dine-In is strictly QR-driven; normal visitors default to Takeaway / Delivery only.
+  // 3. Order Mode & QR Link Detection:
+  // - ?table=5 / ?t=5 => DINE_IN (6h cache)
+  // - ?takeaway / ?mode=takeaway => TAKEAWAY
+  // - Direct site visitors => default DELIVERY
+  const hasTakeawayParam = (params) =>
+    params.has('takeaway') ||
+    String(params.get('mode') || '').trim().toUpperCase() === 'TAKEAWAY';
+
   const [tableNumber] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const tableParam = params.get('table') || params.get('t');
@@ -327,6 +333,14 @@ export function CafeProvider({ children }) {
       const cleaned = String(tableParam).trim();
       writeStorageJson('cafe7_table_info', { tableNumber: cleaned, savedAt: Date.now() });
       return cleaned;
+    }
+    if (hasTakeawayParam(params)) {
+      try {
+        localStorage.removeItem('cafe7_table_info');
+      } catch {
+        // ignore
+      }
+      return null;
     }
     const cached = readStorageJson('cafe7_table_info', null);
     if (cached && cached.tableNumber && Date.now() - (cached.savedAt || 0) < TABLE_CACHE_TTL_MS) {
@@ -339,9 +353,9 @@ export function CafeProvider({ children }) {
     const params = new URLSearchParams(window.location.search);
     const tableParam = params.get('table') || params.get('t');
     if (tableParam) return 'DINE_IN';
+    if (hasTakeawayParam(params)) return 'TAKEAWAY';
     try {
       const savedMode = localStorage.getItem('cafe7_order_mode');
-      if (savedMode === 'DELIVERY' || savedMode === 'TAKEAWAY') return savedMode;
       if (savedMode === 'DINE_IN') {
         const cached = readStorageJson('cafe7_table_info', null);
         if (cached && cached.tableNumber && Date.now() - (cached.savedAt || 0) < TABLE_CACHE_TTL_MS) {
@@ -351,7 +365,7 @@ export function CafeProvider({ children }) {
     } catch {
       // ignore
     }
-    return 'TAKEAWAY'; // 'DINE_IN' (QR-only) | 'TAKEAWAY' | 'DELIVERY'
+    return 'DELIVERY'; // 'DINE_IN' (QR-only) | 'TAKEAWAY' (?takeaway) | 'DELIVERY' (Direct default)
   });
 
   useEffect(() => {

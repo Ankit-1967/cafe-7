@@ -8,16 +8,19 @@ Everything you need to run **Cafe 7** day-to-day from your **Google Sheet** — 
 
 | Purpose | Live URL (Vercel — Primary) | GitHub Pages Backup |
 | :--- | :--- | :--- |
-| **Customer Website (Menu & Ordering)** | `https://cafe-7-amb.vercel.app/` | `https://ankit-1967.github.io/cafe-7/` |
+| **Customer Website (Default Delivery)** | `https://cafe-7-amb.vercel.app/` | `https://ankit-1967.github.io/cafe-7/` |
+| **Counter Takeaway Link (Takeaway QR)** | `https://cafe-7-amb.vercel.app/?takeaway` | `https://ankit-1967.github.io/cafe-7/?takeaway` |
 | **Admin Counter / Kitchen PWA** | `https://cafe-7-amb.vercel.app/?admin=1` *(or `/admin`)* | `https://ankit-1967.github.io/cafe-7/?admin=1` |
 | **Sitemap (for Google Search Console)** | `https://cafe-7-amb.vercel.app/sitemap.xml` | `https://ankit-1967.github.io/cafe-7/sitemap.xml` |
 | **Robots.txt** | `https://cafe-7-amb.vercel.app/robots.txt` | `https://ankit-1967.github.io/cafe-7/robots.txt` |
 
 ---
 
-## 2. Table QR Links (Dine-In Auto-Detection)
+## 2. Order Mode & Table QR Links (Auto-Detection)
 
-Opening any `?table=` (or `?t=`) link automatically turns on **Dine-In** mode for that table (`6 hours` cached) and shows **Table #X Active** on the customer's phone. Without a table link, customers see **Takeaway** and **Delivery** only.
+- Opening the direct site (`https://cafe-7-amb.vercel.app/`) starts in **Delivery** mode by default.
+- Opening `https://cafe-7-amb.vercel.app/?takeaway` starts directly in **Takeaway** mode (ideal for a counter takeaway QR standee).
+- Opening any `?table=` (or `?t=`) link automatically turns on **Dine-In** mode for that table (`6 hours` cached) and shows **Table #X Active** on the customer's phone. Without a table link, customers see **Takeaway** and **Delivery** only.
 
 ### Ready-to-Use Table Links (Tables 1–12)
 | Table | Live Vercel URL (Primary for QR Print) |

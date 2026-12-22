@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 export default function TableQRStudioModal({ isOpen, onClose }) {
+  const [qrMode, setQrMode] = useState('table'); // 'table' | 'takeaway'
   const [tableNumber, setTableNumber] = useState(1);
   const [baseDomainType, setBaseDomainType] = useState('custom'); // 'wifi' | 'localhost' | 'custom'
   const [customDomain, setCustomDomain] = useState('https://cafe-7-amb.vercel.app');
@@ -26,19 +27,19 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
   const wifiHost = '192.168.29.111:5173';
 
   // Compute active target URL
-  const getFullTableUrl = (num) => {
+  const getActiveUrl = () => {
     let base = `http://${wifiHost}`;
     if (baseDomainType === 'localhost') {
       base = window.location.origin || 'http://localhost:5173';
     } else if (baseDomainType === 'custom') {
       base = customDomain.trim().replace(/\/+$/, '');
     }
-    return `${base}/?table=${num}`;
+    return qrMode === 'takeaway' ? `${base}/?takeaway` : `${base}/?table=${tableNumber}`;
   };
 
-  const activeUrl = getFullTableUrl(tableNumber);
+  const activeUrl = getActiveUrl();
 
-  // Generate QR code data URL whenever table number or URL changes
+  // Generate QR code data URL whenever mode, table number or URL changes
   useEffect(() => {
     if (!isOpen) return;
     QRCode.toDataURL(activeUrl, {
@@ -51,7 +52,7 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
     })
       .then((url) => setQrDataUrl(url))
       .catch((err) => console.error(err));
-  }, [tableNumber, baseDomainType, customDomain, isOpen, activeUrl]);
+  }, [qrMode, tableNumber, baseDomainType, customDomain, isOpen, activeUrl]);
 
   if (!isOpen) return null;
 
@@ -65,7 +66,10 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
     if (!qrDataUrl) return;
     const a = document.createElement('a');
     a.href = qrDataUrl;
-    a.download = `CafeSeven_Table_${tableNumber}_QR.png`;
+    a.download =
+      qrMode === 'takeaway'
+        ? 'CafeSeven_Takeaway_QR.png'
+        : `CafeSeven_Table_${tableNumber}_QR.png`;
     a.click();
   };
 
@@ -113,18 +117,34 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
           {/* Left: Controls & Selector (6 cols) */}
           <div className="md:col-span-6 space-y-5">
 
-            {/* Table Number Selector */}
+            {/* QR Type Selector (Counter Takeaway vs Table Dine-In) */}
             <div>
               <label className="block text-xs font-bold text-stone-300 mb-2">
-                Select Table Number:
+                Select QR Type / Table Number:
               </label>
+
+              <button
+                type="button"
+                onClick={() => setQrMode('takeaway')}
+                className={`w-full mb-2.5 py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${qrMode === 'takeaway'
+                    ? 'bg-amber-500 text-black shadow-warm-amber'
+                    : 'bg-white/5 hover:bg-white/10 text-stone-300 border border-white/10'
+                  }`}
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Counter Takeaway QR (?takeaway)</span>
+              </button>
+
               <div className="grid grid-cols-5 gap-2">
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
                   <button
                     key={num}
                     type="button"
-                    onClick={() => setTableNumber(num)}
-                    className={`py-2 rounded-xl text-xs font-extrabold transition-all ${tableNumber === num
+                    onClick={() => {
+                      setQrMode('table');
+                      setTableNumber(num);
+                    }}
+                    className={`py-2 rounded-xl text-xs font-extrabold transition-all ${qrMode === 'table' && tableNumber === num
                         ? 'bg-amber-500 text-black shadow-warm-amber scale-105'
                         : 'bg-white/5 hover:bg-white/10 text-stone-300 border border-white/5'
                       }`}
@@ -225,7 +245,7 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
                   className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-stone-300 hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 border border-white/5 transition-all"
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Test Table #{tableNumber} Link</span>
+                  <span>{qrMode === 'takeaway' ? 'Test Takeaway Link' : `Test Table #${tableNumber} Link`}</span>
                 </a>
 
                 <button
@@ -262,9 +282,9 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
                 Amb, Himachal Pradesh
               </p>
 
-              {/* Table Number Pill */}
+              {/* Table Number / Mode Pill */}
               <div className="px-4 py-1 rounded-full bg-black text-white text-xs font-black tracking-wider uppercase mb-3 shadow">
-                TABLE #{tableNumber}
+                {qrMode === 'takeaway' ? 'COUNTER TAKEAWAY' : `TABLE #${tableNumber}`}
               </div>
 
               {/* QR Image */}
@@ -272,7 +292,7 @@ export default function TableQRStudioModal({ isOpen, onClose }) {
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
-                    alt={`Table ${tableNumber} QR`}
+                    alt={qrMode === 'takeaway' ? 'Counter Takeaway QR' : `Table ${tableNumber} QR`}
                     className="w-48 h-48 object-contain"
                   />
                 ) : (
