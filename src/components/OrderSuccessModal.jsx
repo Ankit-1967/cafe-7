@@ -28,7 +28,7 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
   const paymentLabel = hasBankUtr
     ? order.upiUtr
     : isUnpaidOrder
-      ? (order.orderType === 'DELIVERY' ? 'Pay on Delivery (Unpaid)' : 'Pay at Counter (Unpaid)')
+      ? (order.orderType === 'DELIVERY' ? 'Pay on Delivery' : 'Payment at Counter')
       : 'Paid via UPI';
 
   // Build pre-filled WhatsApp message URL
@@ -149,7 +149,15 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
           </div>
         </div>
 
-        {/* Live Kitchen Alert Confirmation Badge */}
+        {/* Payment at Counter / Live Kitchen Alert Badge */}
+        {isUnpaidOrder && (
+          <div className="bg-amber-500/15 border border-amber-500/40 rounded-xl p-3 mb-3 text-xs text-amber-200 font-bold">
+            💵 {order.orderType === 'DELIVERY'
+              ? `Pay on Delivery: Please pay ₹${order.totalAmount} when your order arrives.`
+              : `Payment at Counter: Please pay ₹${order.totalAmount} at the Cafe 7 counter.`}
+          </div>
+        )}
+
         <div className="bg-[#ff2e55]/10 border border-[#ff2e55]/20 rounded-xl p-2.5 mb-5 flex items-center justify-center gap-2 text-xs text-rose-300">
           <ShieldCheck className="w-4 h-4 text-[#ff2e55]" />
           <span>Order sent live to Cafe 7 Kitchen &amp; Admin alerts.</span>

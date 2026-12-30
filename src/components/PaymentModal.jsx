@@ -4,7 +4,7 @@ import { buildDynamicUpiUrl, generateQrDataUrl } from '../utils/upiUtils';
 import {
   X,
   ShieldCheck,
-  ExternalLink,
+  Download,
   Lock,
   ArrowRight,
   Clock
@@ -22,7 +22,6 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
 
   const [orderId] = useState(() => `C7-${Math.floor(1000 + Math.random() * 9000)}`);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
-  const [upiUrl, setUpiUrl] = useState('');
   const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes countdown
   const [hasInitiatedPayment, setHasInitiatedPayment] = useState(false);
   const [qrPaidChecked, setQrPaidChecked] = useState(false);
@@ -74,7 +73,6 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
         amount: totalAmount,
         orderId,
       });
-      setUpiUrl(url);
 
       generateQrDataUrl(url).then((dataUrl) => {
         setQrCodeDataUrl(dataUrl);
@@ -102,7 +100,13 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
   const hasStartedPayAction = hasInitiatedPayment || qrPaidChecked;
   const canConfirmOrder = hasStartedPayAction && verifyStartedAt !== null && verifySecondsLeft === 0;
 
-  const handlePayAppClick = () => {
+  const handleSaveQrClick = () => {
+    if (qrCodeDataUrl) {
+      const a = document.createElement('a');
+      a.href = qrCodeDataUrl;
+      a.download = `Cafe7_Pay_${orderId}.png`;
+      a.click();
+    }
     setHasInitiatedPayment(true);
     setVerifyStartedAt((prev) => prev || Date.now());
   };
@@ -197,19 +201,24 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
             </div>
           </div>
 
-          {/* Mobile Direct UPI Intent Link */}
+          {/* Locked-Amount QR Download (Works reliably in GPay / PhonePe / Paytm Gallery Scan) */}
           <div className="w-full mt-3 space-y-2.5">
-            <a
-              href={upiUrl}
-              onClick={handlePayAppClick}
+            <button
+              type="button"
+              onClick={handleSaveQrClick}
+              disabled={!qrCodeDataUrl}
               className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border ${hasInitiatedPayment
                 ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                 : 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber'
-                }`}
+                } disabled:opacity-50`}
             >
-              <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
-              <span>{hasInitiatedPayment ? 'UPI App Opened ✓ — Tap Again to Retry' : 'Tap to Pay in UPI App'}</span>
-            </a>
+              <Download className="w-3.5 h-3.5 text-amber-400" />
+              <span>
+                {hasInitiatedPayment
+                  ? 'QR Saved ✓ — Scan from Gallery in UPI App'
+                  : 'Save QR Image (Scan in GPay / PhonePe / Paytm)'}
+              </span>
+            </button>
 
             {/* Fallback confirmation for customers who scanned QR from a second device */}
             <label className="flex items-center justify-center gap-2 text-[11px] text-stone-400 cursor-pointer select-none pt-0.5">
@@ -219,12 +228,12 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
                 onChange={(e) => handleQrCheckboxChange(e.target.checked)}
                 className="w-3.5 h-3.5 rounded accent-amber-500"
               />
-              <span>Scanned QR &amp; paid from another phone</span>
+              <span>Scanned QR &amp; paid (another phone / Gallery)</span>
             </label>
 
             <p className="text-[11px] text-amber-300/90 text-center leading-relaxed px-1 pt-1">
-              After paying in GPay / PhonePe / Paytm, return to this screen and tap{' '}
-              <strong className="text-white">Confirm Payment &amp; Place Order</strong> to send your order.
+              Scan this QR directly or via <strong className="text-white">Upload from Gallery</strong> in GPay / PhonePe / Paytm, then tap{' '}
+              <strong className="text-white">Confirm Payment &amp; Place Order</strong>.
             </p>
           </div>
         </div>

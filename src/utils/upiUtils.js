@@ -19,8 +19,8 @@ export function buildDynamicUpiUrl({ upiId, upiName, amount, orderId }) {
 export async function generateQrDataUrl(text) {
   try {
     return await QRCode.toDataURL(text, {
-      width: 320,
-      margin: 1,
+      width: 420,
+      margin: 3,
       color: {
         dark: '#000000',
         light: '#ffffff',

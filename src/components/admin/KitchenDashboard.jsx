@@ -809,8 +809,8 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                           {/^\d{12}$/.test(ord.upiUtr || '')
                             ? ord.upiUtr
                             : isPayUnpaid
-                              ? 'Pay Later / Cash'
-                              : 'UPI Link / QR'}
+                              ? (ord.orderType === 'DELIVERY' ? 'Pay on Delivery' : 'Payment at Counter')
+                              : 'UPI QR'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 mt-1.5">
