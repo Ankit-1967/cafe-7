@@ -21,7 +21,7 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
   } = useCafe();
 
   const [orderId] = useState(() => `C7-${Math.floor(1000 + Math.random() * 9000)}`);
-  const [qrCodeDataUrl, setaQrCodeDataUrl] = useState('');
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
   const [upiUrl, setUpiUrl] = useState('');
   const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes countdown
   const [hasInitiatedPayment, setHasInitiatedPayment] = useState(false);
@@ -265,4 +265,3 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     </div>
   );
 }
-o
