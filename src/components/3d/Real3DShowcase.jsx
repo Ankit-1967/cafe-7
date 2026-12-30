@@ -1,9 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { FreeMode, Mousewheel } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/free-mode';
 import { useCafe } from '../../context/CafeContext';
+import { resolveAssetUrl } from '../../utils/geoUtils';
 import * as THREE from 'three';
 import {
   Sparkles,
@@ -15,6 +16,58 @@ import {
   Eye,
   Utensils
 } from 'lucide-react';
+
+const CATEGORY_3D_META = {
+  pizza: {
+    label: 'Artisan Stone Pizza',
+    fallbackImg: './images/3d_pizza_real.jpg',
+    prepTime: '15-18 mins',
+    calories: '620 kcal',
+    highlight: 'Hand-Stretched Stone Crust',
+  },
+  burgers: {
+    label: 'Gourmet Burgers',
+    fallbackImg: './images/3d_burger_real.jpg',
+    prepTime: '12-14 mins',
+    calories: '520 kcal',
+    highlight: 'Toasted Brioche & Signature Sauce',
+  },
+  coffee: {
+    label: 'Artisan Specialty Coffee',
+    fallbackImg: './images/3d_coffee_real.jpg',
+    prepTime: '5-7 mins',
+    calories: '185 kcal',
+    highlight: 'Fresh Roasted Espresso Brew',
+  },
+  shakes: {
+    label: 'Signature Coolers & Shakes',
+    fallbackImg: './images/3d_shake_real.jpg',
+    prepTime: '6-8 mins',
+    calories: '420 kcal',
+    highlight: 'Thick Creamy Blended Serve',
+  },
+  beverages: {
+    label: 'Coolers & Beverages',
+    fallbackImg: './images/3d_shake_real.jpg',
+    prepTime: '5-7 mins',
+    calories: '160 kcal',
+    highlight: 'Chilled Fresh Craft',
+  },
+  combos: {
+    label: 'Cafe 7 Feast Combos',
+    fallbackImg: './images/banner_offer_feast_hd.jpg',
+    prepTime: '14-18 mins',
+    calories: '750 kcal',
+    highlight: 'Curated Value Combo',
+  },
+  default: {
+    label: 'Cafe Seven Special',
+    fallbackImg: './images/3d_burger_real.jpg',
+    prepTime: '10-15 mins',
+    calories: '420 kcal',
+    highlight: 'Freshly Prepared on Order',
+  },
+};
 
 const REAL_3D_ITEMS = [
   {
@@ -74,6 +127,13 @@ const REAL_3D_ITEMS = [
 function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuantity, isStoreOpen }) {
   const [tilt, setTilt] = useState({ x: 0, y: 0, glareX: 50, glareY: 50 });
   const [isHovered, setIsHovered] = useState(false);
+  const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+
+  const selectedVariant = hasVariants ? (item.variants[selectedVariantIdx] || item.variants[0]) : null;
+  const activePrice = selectedVariant ? selectedVariant.price : item.price;
+  const activeCartId = selectedVariant ? `${item.id}__${selectedVariant.label}` : item.id;
+  const activeCartName = selectedVariant ? `${item.name} (${selectedVariant.label})` : item.name;
 
   const handleMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -95,8 +155,18 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
     setTilt({ x: 0, y: 0, glareX: 50, glareY: 50 });
   };
 
-  const cartItem = cart.find((i) => i.id === item.id);
+  const cartItem = cart.find((i) => i.id === activeCartId);
   const quantity = cartItem ? cartItem.quantity : 0;
+  const fallbackImg = item.fallbackImg || './images/3d_burger_real.jpg';
+
+  const handleAdd = () => {
+    addToCart({
+      ...item,
+      id: activeCartId,
+      name: activeCartName,
+      price: activePrice,
+    });
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center py-1">
@@ -141,7 +211,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
             style={{ transform: 'translateZ(40px)' }}
             className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-xs sm:text-sm shadow-warm-amber"
           >
-            ₹{item.price}
+            ₹{activePrice}
           </div>
 
           {/* Photorealistic 3D Image with Depth */}
@@ -150,13 +220,19 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
             className="relative aspect-square w-full rounded-2xl overflow-hidden bg-black/60 border border-white/5 shadow-inner"
           >
             <img
-              src={item.image}
+              src={resolveAssetUrl(item.image || fallbackImg)}
               alt={item.name}
               width={600}
               height={600}
               loading={index === 0 ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}
+              onError={(e) => {
+                const resolvedFallback = new URL(fallbackImg, window.location.href).href;
+                if (e.currentTarget.src !== resolvedFallback) {
+                  e.currentTarget.src = fallbackImg;
+                }
+              }}
               className="w-full h-full object-cover object-center filter brightness-100 contrast-105 group-hover:scale-105 transition-transform duration-700"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
@@ -235,12 +311,31 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
           </div>
         </div>
 
+        {/* Variants Selector (when item has Half/Full or S/M/L in Sheet) */}
+        {hasVariants && (
+          <div className="flex flex-wrap gap-2">
+            {item.variants.map((v, idx) => (
+              <button
+                key={v.label}
+                type="button"
+                onClick={() => setSelectedVariantIdx(idx)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${selectedVariantIdx === idx
+                  ? 'bg-amber-500 text-black border-amber-400 shadow-warm-amber'
+                  : 'bg-white/5 text-stone-300 border-white/10 hover:border-amber-500/40'
+                  }`}
+              >
+                {v.label} • ₹{v.price}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Cart Controls for Active 3D Item */}
         <div className="pt-1 flex items-center gap-4">
           {quantity > 0 ? (
             <div className="flex items-center gap-3 bg-amber-500/20 border border-amber-500/50 rounded-2xl p-1.5 text-white font-bold">
               <button
-                onClick={() => updateQuantity(item.id, -1)}
+                onClick={() => updateQuantity(activeCartId, -1)}
                 className="w-9 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-black flex items-center justify-center transition-colors active:scale-90"
               >
                 <Minus className="w-4 h-4" />
@@ -249,7 +344,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
                 {quantity}
               </span>
               <button
-                onClick={() => updateQuantity(item.id, 1)}
+                onClick={() => updateQuantity(activeCartId, 1)}
                 className="w-9 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-black flex items-center justify-center transition-colors active:scale-90"
               >
                 <Plus className="w-4 h-4" />
@@ -257,7 +352,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
             </div>
           ) : (
             <button
-              onClick={() => addToCart(item)}
+              onClick={handleAdd}
               disabled={!isStoreOpen}
               className={`w-full sm:w-auto justify-center px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-black text-sm flex items-center gap-2.5 transition-all active:scale-95 shadow-warm-amber ${isStoreOpen
                 ? 'bg-gradient-to-r from-amber-500 via-amber-600 to-rose-600 hover:opacity-95 text-white'
@@ -265,7 +360,9 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
                 }`}
             >
               <Plus className="w-4 h-4" />
-              <span>Add {item.name.split(' ')[2] || 'Item'} to Order (₹{item.price})</span>
+              <span>
+                Add {selectedVariant ? `${selectedVariant.label} ` : ''}to Order (₹{activePrice})
+              </span>
             </button>
           )}
         </div>
@@ -275,10 +372,64 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
 }
 
 export default function Real3DShowcase() {
-  const { cart, addToCart, updateQuantity, isStoreOpen } = useCafe();
+  const { menuItems, cart, addToCart, updateQuantity, isStoreOpen } = useCafe();
   const [activeIdx, setActiveIdx] = useState(0);
   const showcaseSwiperRef = useRef(null);
   const canvasRef = useRef(null);
+
+  // Sync 3D Signature Creations from Google Sheet Menu tab:
+  // - If any available items have `is_3d = TRUE`, show those exact curated items
+  // - Otherwise automatically show all available `is_bestseller = TRUE` items
+  // - Falls back to built-in REAL_3D_ITEMS when Sheet has neither
+  const showcaseItems = useMemo(() => {
+    const available = (Array.isArray(menuItems) ? menuItems : []).filter(
+      (item) => item && item.isAvailable !== false
+    );
+    const flagged3D = available.filter((item) => item.is3D === true);
+    const selected =
+      flagged3D.length > 0
+        ? flagged3D
+        : available.filter((item) => item.isBestseller === true);
+
+    if (selected.length === 0) {
+      return REAL_3D_ITEMS;
+    }
+
+    const legacyById = new Map(REAL_3D_ITEMS.map((it) => [it.id, it]));
+
+    return selected.map((item) => {
+      const catKey = String(item.category || '').toLowerCase();
+      const meta = CATEGORY_3D_META[catKey] || CATEGORY_3D_META.default;
+      const legacy = legacyById.get(item.id);
+      const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+
+      return {
+        ...item,
+        category: legacy?.category || meta.label || item.category.toUpperCase(),
+        desc: item.description || legacy?.desc || 'Freshly handcrafted at Cafe Seven, Amb.',
+        image: item.image || legacy?.image || meta.fallbackImg,
+        fallbackImg: legacy?.image || meta.fallbackImg,
+        badge: item.is3D ? 'Real 3D Signature' : 'Bestseller • 3D View',
+        tag:
+          legacy?.tag ||
+          (hasVariants
+            ? item.variants.map((v) => `${v.label} ₹${v.price}`).join(' • ')
+            : 'Chef Special • Freshly Prepared'),
+        prepTime: item.prepTime || legacy?.prepTime || meta.prepTime,
+        calories: item.calories || legacy?.calories || meta.calories,
+        highlight: item.highlight || legacy?.highlight || meta.highlight,
+      };
+    });
+  }, [menuItems]);
+
+  const slidesKey = showcaseItems.map((i) => i.id).join('|');
+  const canLoop = showcaseItems.length > 1;
+
+  useEffect(() => {
+    if (activeIdx >= showcaseItems.length) {
+      setActiveIdx(0);
+    }
+  }, [activeIdx, showcaseItems.length]);
 
   // Background Three.js Particle Canvas
   useEffect(() => {
@@ -401,17 +552,21 @@ export default function Real3DShowcase() {
             mousewheel={{ enabled: true, forceToAxis: true, releaseOnEdges: true }}
             className="py-1"
           >
-            {REAL_3D_ITEMS.map((item, idx) => (
+            {showcaseItems.map((item, idx) => (
               <SwiperSlide key={item.id} className="!w-auto">
                 <button
                   type="button"
-                  onClick={() => showcaseSwiperRef.current?.slideToLoop(idx)}
+                  onClick={() =>
+                    canLoop
+                      ? showcaseSwiperRef.current?.slideToLoop(idx)
+                      : showcaseSwiperRef.current?.slideTo(idx)
+                  }
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${activeIdx === idx
                     ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-warm-amber'
                     : 'bg-white/5 hover:bg-white/10 text-stone-400 hover:text-white border border-white/5'
                     }`}
                 >
-                  <span>{item.name.split(' ')[2] || item.name.split(' ')[0]}</span>
+                  <span>{item.name}</span>
                 </button>
               </SwiperSlide>
             ))}
@@ -421,8 +576,9 @@ export default function Real3DShowcase() {
 
       {/* Main 3D Showcase Swiper (Loop Drag-Wrap + Laptop Touchpad Swipe Enabled) */}
       <Swiper
+        key={slidesKey}
         modules={[Mousewheel]}
-        loop={true}
+        loop={canLoop}
         grabCursor={true}
         simulateTouch={true}
         touchStartPreventDefault={false}
@@ -434,12 +590,12 @@ export default function Real3DShowcase() {
         }}
         onSlideChange={(swiper) => setActiveIdx(swiper.realIndex)}
       >
-        {REAL_3D_ITEMS.map((item, idx) => (
+        {showcaseItems.map((item, idx) => (
           <SwiperSlide key={item.id}>
             <ShowcaseSlideContent
               item={item}
               index={idx}
-              total={REAL_3D_ITEMS.length}
+              total={showcaseItems.length}
               cart={cart}
               addToCart={addToCart}
               updateQuantity={updateQuantity}

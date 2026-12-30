@@ -56,7 +56,8 @@ Open your Google Sheet **`Menu`** tab. Changes update automatically when custome
 | **`description`** | Short 1-line description | Shown under item title |
 | **`image_url`** | `/images/...`, `https://...`, or Google Drive link | See Section 4 |
 | **`is_veg`** | `TRUE` or `FALSE` | Green Veg icon |
-| **`is_bestseller`** | `TRUE` or `FALSE` | Adds 🔥 **SPECIAL** badge |
+| **`is_bestseller`** | `TRUE` or `FALSE` | Adds 🔥 **SPECIAL** badge (and shows in **3D Showcase** when no `is_3d` column is set) |
+| **`is_3d`** *(Optional)* | `TRUE` or `FALSE` | If set `TRUE` on specific rows, only those curated items appear in the **Real 3D Signature Creations** section |
 | **`is_available`** | `TRUE` or `FALSE` | Set `FALSE` to temporarily hide sold-out items |
 
 ### Removing or Changing Size Variants (`Half/Full`, `S/M/L`)

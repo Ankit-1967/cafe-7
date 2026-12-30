@@ -49,8 +49,11 @@ function normalizeMenuItem(item) {
     image: normalizeImageUrl(item.image_url || item.imageUrl || item.image || item.Image, fallback),
     isVeg: parseSheetBool(item.is_veg ?? item.isVeg ?? item.IsVeg, true),
     isBestseller: parseSheetBool(item.is_bestseller ?? item.isBestseller, false),
-    is3D: parseSheetBool(item.is3D, false),
+    is3D: parseSheetBool(item.is_3d ?? item.is3D ?? item.Is3D, false),
     isAvailable: parseSheetBool(item.is_available ?? item.isAvailable, true),
+    prepTime: String(item.prep_time || item.prepTime || '').trim(),
+    calories: String(item.calories || '').trim(),
+    highlight: String(item.highlight || item.chef_note || '').trim(),
   };
 }
 
