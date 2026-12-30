@@ -206,14 +206,6 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
             <span>{item.badge}</span>
           </div>
 
-          {/* Price Tag in 3D Space */}
-          <div
-            style={{ transform: 'translateZ(40px)' }}
-            className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-xs sm:text-sm shadow-warm-amber"
-          >
-            ₹{activePrice}
-          </div>
-
           {/* Photorealistic 3D Image with Depth */}
           <div
             style={{ transform: 'translateZ(20px)' }}
@@ -297,7 +289,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
             <span className="text-[10px] text-stone-400 block">Quality</span>
             <span className="text-[11px] sm:text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
               <Check className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="truncate">Artisan Fresh</span>
+              <span className="truncate">{item.quality || 'Artisan Fresh'}</span>
             </span>
           </div>
         </div>
@@ -324,7 +316,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
                   : 'bg-white/5 text-stone-300 border-white/10 hover:border-amber-500/40'
                   }`}
               >
-                {v.label} • ₹{v.price}
+                {v.label} - ₹{v.price}
               </button>
             ))}
           </div>
@@ -413,10 +405,11 @@ export default function Real3DShowcase() {
         tag:
           legacy?.tag ||
           (hasVariants
-            ? item.variants.map((v) => `${v.label} ₹${v.price}`).join(' • ')
+            ? item.variants.map((v) => `${v.label} - ₹${v.price}`).join(' | ')
             : 'Chef Special • Freshly Prepared'),
         prepTime: item.prepTime || legacy?.prepTime || meta.prepTime,
         calories: item.calories || legacy?.calories || meta.calories,
+        quality: item.quality || legacy?.quality || 'Artisan Fresh',
         highlight: item.highlight || legacy?.highlight || meta.highlight,
       };
     });

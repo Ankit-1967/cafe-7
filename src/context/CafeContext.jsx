@@ -52,7 +52,8 @@ function normalizeMenuItem(item) {
     is3D: parseSheetBool(item.is_3d ?? item.is3D ?? item.Is3D, false),
     isAvailable: parseSheetBool(item.is_available ?? item.isAvailable, true),
     prepTime: String(item.prep_time || item.prepTime || '').trim(),
-    calories: String(item.calories || '').trim(),
+    calories: String(item.calories || item.energy || '').trim(),
+    quality: String(item.quality || '').trim(),
     highlight: String(item.highlight || item.chef_note || '').trim(),
   };
 }

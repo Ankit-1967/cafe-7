@@ -145,7 +145,7 @@ export default function MenuItemCard({ item, index = 0 }) {
                       : 'bg-black/40 border-white/10 text-stone-400 hover:text-white hover:border-white/25'
                       }`}
                   >
-                    {variant.label} • ₹{variant.price}
+                    {variant.label} - ₹{variant.price}
                   </button>
                 );
               })}
