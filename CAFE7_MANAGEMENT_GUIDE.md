@@ -59,7 +59,7 @@ Open your Google Sheet **`Menu`** tab. Changes update automatically when custome
 | **`is_bestseller`** | `TRUE` or `FALSE` | Adds 🔥 **SPECIAL** badge (and shows in **3D Showcase** when no `is_3d` column is set) |
 | **`is_3d`** *(Optional)* | `TRUE` or `FALSE` | If set `TRUE` on specific rows, only those curated items appear in the **Real 3D Signature Creations** section |
 | **`prep_time`** *(Optional)* | `12-14 mins` | Shown in **Prep Time** box on 3D Showcase cards |
-| **`calories`** *(or `energy`)* | `540 kcal` | Shown in **Energy** box on 3D Showcase cards |
+| **`calories`** *(or `energy`)* | `540 kcal` OR `240/420` | Shown in **Energy** box (use `/` for Half/Full or S/M/L values) |
 | **`quality`** *(Optional)* | `Artisan Fresh` | Shown in **Quality** box on 3D Showcase cards |
 | **`highlight`** *(Optional)* | `House Secret Red Glaze` | Shown in **Chef's Signature Touch** bar on 3D Showcase cards |
 | **`is_available`** | `TRUE` or `FALSE` | Set `FALSE` to temporarily hide sold-out items |

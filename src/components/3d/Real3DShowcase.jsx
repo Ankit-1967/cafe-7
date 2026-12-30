@@ -124,6 +124,50 @@ const REAL_3D_ITEMS = [
   }
 ];
 
+function formatKcalText(rawPart) {
+  const cleaned = String(rawPart || '').trim();
+  if (!cleaned) return '';
+  return /^\d+$/.test(cleaned) ? `${cleaned} kcal` : cleaned;
+}
+
+/**
+ * Resolves per-variant Energy (kcal) from Sheet `240/420` or scales single/default kcal cleanly.
+ */
+function resolveVariantEnergy(caloriesValue, variants, selectedIdx) {
+  const raw = String(caloriesValue || '').trim();
+  const hasVariants = Array.isArray(variants) && variants.length > 0;
+
+  if (raw.includes('/')) {
+    const parts = raw
+      .split('/')
+      .map(formatKcalText)
+      .filter(Boolean);
+    if (parts.length > 0) {
+      if (!hasVariants) return parts[0];
+      return parts[Math.min(selectedIdx, parts.length - 1)] || parts[0];
+    }
+  }
+
+  const singleText = formatKcalText(raw);
+  if (!hasVariants) return singleText;
+
+  const baseMatch = singleText.match(/\d+/);
+  if (!baseMatch) return singleText;
+  const baseNum = Number(baseMatch[0]);
+  if (!Number.isFinite(baseNum) || baseNum <= 0) return singleText;
+
+  const round10 = (n) => Math.max(50, Math.round(n / 10) * 10);
+  if (variants.length === 2) {
+    return selectedIdx === 0 ? `${round10(baseNum * 0.6)} kcal` : `${baseNum} kcal`;
+  }
+  if (variants.length >= 3) {
+    if (selectedIdx === 0) return `${round10(baseNum * 0.7)} kcal`;
+    if (selectedIdx === 1) return `${baseNum} kcal`;
+    return `${round10(baseNum * 1.35)} kcal`;
+  }
+  return singleText;
+}
+
 function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuantity, isStoreOpen }) {
   const [tilt, setTilt] = useState({ x: 0, y: 0, glareX: 50, glareY: 50 });
   const [isHovered, setIsHovered] = useState(false);
@@ -132,6 +176,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
 
   const selectedVariant = hasVariants ? (item.variants[selectedVariantIdx] || item.variants[0]) : null;
   const activePrice = selectedVariant ? selectedVariant.price : item.price;
+  const activeCalories = resolveVariantEnergy(item.calories, item.variants, selectedVariantIdx);
   const activeCartId = selectedVariant ? `${item.id}__${selectedVariant.label}` : item.id;
   const activeCartName = selectedVariant ? `${item.name} (${selectedVariant.label})` : item.name;
 
@@ -281,7 +326,7 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
             <span className="text-[10px] text-stone-400 block">Energy</span>
             <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5">
               <Flame className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-              <span className="truncate">{item.calories}</span>
+              <span className="truncate">{activeCalories}</span>
             </span>
           </div>
 
