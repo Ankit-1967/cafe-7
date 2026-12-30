@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 
 const ADMIN_PASS_STORAGE_KEY = 'cafe7_admin_pass';
+const MUTE_REMINDER_DELAY_MS = 60000; // Re-ring after 1 minute if NEW orders are still unaccepted/unrejected
 
 function getSavedAdminPass() {
   try {
@@ -100,6 +101,11 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   const [isInstalledPwa, setIsInstalledPwa] = useState(isRunningAsInstalledPwa);
   const isPollingRef = useRef(false);
   const notifiedOrderIdsRef = useRef(new Set());
+  const seenNewOrderIdsRef = useRef(new Set());
+  const mutedUntilRef = useRef(0);
+  const snoozeTimerRef = useRef(null);
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
   const lastSavedPushTokenRef = useRef('');
 
   // Register Admin PWA service worker & capture mobile install prompt
@@ -208,38 +214,77 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
     };
   }, [isAuthenticated, adminPass, runPoll]);
 
-  // Ensure alert stops cleanly when leaving /admin
-  useEffect(() => {
-    return () => {
-      kitchenAlert.stopAlert();
-    };
+  const clearMuteSnooze = useCallback(() => {
+    mutedUntilRef.current = 0;
+    if (snoozeTimerRef.current) {
+      clearTimeout(snoozeTimerRef.current);
+      snoozeTimerRef.current = null;
+    }
   }, []);
 
-  // Continuous Phone Ring + Vibration + Mobile OS Notification whenever NEW unaccepted orders arrive
+  // Ensure alert and snooze timer stop cleanly when leaving /admin
+  useEffect(() => {
+    return () => {
+      clearMuteSnooze();
+      kitchenAlert.stopAlert();
+    };
+  }, [clearMuteSnooze]);
+
+  // Continuous Phone Ring + Vibration + Mobile OS Notification:
+  // - Rings immediately when a brand-new NEW order arrives (even if previously muted)
+  // - Respects Mute across 15s Sheet refreshes, and re-rings after 1 minute if still unaccepted/unrejected
   useEffect(() => {
     if (!isAuthenticated) {
+      clearMuteSnooze();
+      seenNewOrderIdsRef.current.clear();
       kitchenAlert.stopAlert();
       setIsAlertRinging(false);
       return;
     }
 
     const newOrders = orders.filter((ord) => ord.orderStatus === 'NEW');
-    if (newOrders.length > 0) {
-      kitchenAlert.startContinuousAlert();
-      setIsAlertRinging(true);
+    const activeNewIds = new Set(newOrders.map((ord) => ord.id));
 
-      // Fire native mobile notification once per newly detected NEW order
-      newOrders.forEach((ord) => {
-        if (!notifiedOrderIdsRef.current.has(ord.id)) {
-          notifiedOrderIdsRef.current.add(ord.id);
-          showNewOrderNotification(ord);
-        }
-      });
-    } else {
+    // Forget orders that are no longer NEW so status transitions stay clean
+    for (const seenId of Array.from(seenNewOrderIdsRef.current)) {
+      if (!activeNewIds.has(seenId)) {
+        seenNewOrderIdsRef.current.delete(seenId);
+      }
+    }
+
+    if (newOrders.length === 0) {
+      clearMuteSnooze();
       kitchenAlert.stopAlert();
       setIsAlertRinging(false);
+      return;
     }
-  }, [orders, isAuthenticated]);
+
+    let hasUnseenNewOrder = false;
+    newOrders.forEach((ord) => {
+      if (!seenNewOrderIdsRef.current.has(ord.id)) {
+        seenNewOrderIdsRef.current.add(ord.id);
+        hasUnseenNewOrder = true;
+      }
+      if (!notifiedOrderIdsRef.current.has(ord.id)) {
+        notifiedOrderIdsRef.current.add(ord.id);
+        showNewOrderNotification(ord);
+      }
+    });
+
+    if (hasUnseenNewOrder) {
+      clearMuteSnooze();
+      kitchenAlert.startContinuousAlert();
+      setIsAlertRinging(true);
+      return;
+    }
+
+    const isSnoozed = mutedUntilRef.current > Date.now();
+    if (!isSnoozed) {
+      clearMuteSnooze();
+      kitchenAlert.startContinuousAlert();
+      setIsAlertRinging(true);
+    }
+  }, [orders, isAuthenticated, clearMuteSnooze]);
 
   const handleEnableNotifications = async () => {
     const res = await requestAdminNotificationPermission();
@@ -292,6 +337,8 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   };
 
   const handleLogout = () => {
+    clearMuteSnooze();
+    seenNewOrderIdsRef.current.clear();
     kitchenAlert.stopAlert();
     kitchenAlert.releaseWakeLock();
     clearSavedAdminPass();
@@ -317,6 +364,21 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
   const handleMute = () => {
     kitchenAlert.stopAlert();
     setIsAlertRinging(false);
+
+    // Silence across 15s sheet reloads, then re-ring after 1 minute if any NEW order is still pending
+    if (snoozeTimerRef.current) {
+      clearTimeout(snoozeTimerRef.current);
+    }
+    mutedUntilRef.current = Date.now() + MUTE_REMINDER_DELAY_MS;
+    snoozeTimerRef.current = setTimeout(() => {
+      snoozeTimerRef.current = null;
+      mutedUntilRef.current = 0;
+      const stillPending = ordersRef.current.some((ord) => ord.orderStatus === 'NEW');
+      if (stillPending) {
+        kitchenAlert.startContinuousAlert();
+        setIsAlertRinging(true);
+      }
+    }, MUTE_REMINDER_DELAY_MS);
   };
 
   const toggleStoreOverride = () => {
