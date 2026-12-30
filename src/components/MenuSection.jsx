@@ -5,6 +5,7 @@ import 'swiper/css';
 import 'swiper/css/free-mode';
 import { useCafe } from '../context/CafeContext';
 import MenuItemCard from './MenuItemCard';
+import ItemDetailsModal from './ItemDetailsModal';
 import { formatOfferDaysLabel, formatOfferShortBadge, getBannerVisibleOffers } from '../utils/offerUtils';
 import { Search, Tag, Sparkles } from 'lucide-react';
 
@@ -14,6 +15,7 @@ export default function MenuSection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
   const [showAllItems, setShowAllItems] = useState(false);
+  const [inspectedTarget, setInspectedTarget] = useState(null);
   const categorySwiperRef = useRef(null);
 
   // Only show items that are available (is_available !== FALSE in Google Sheet)
@@ -213,7 +215,14 @@ export default function MenuSection() {
           <>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
               {visibleItems.map((item, idx) => (
-                <MenuItemCard key={`${selectedCategory}-${item.id}`} item={item} index={idx} />
+                <MenuItemCard
+                  key={`${selectedCategory}-${item.id}`}
+                  item={item}
+                  index={idx}
+                  onInspectItem={(pickedItem, variantIdx) =>
+                    setInspectedTarget({ item: pickedItem, initialVariantIdx: variantIdx })
+                  }
+                />
               ))}
             </div>
             {remainingCount > 0 && (
@@ -235,6 +244,12 @@ export default function MenuSection() {
           <p className="text-xs text-stone-400 mt-1">Try searching for something else or clearing filters.</p>
         </div>
       )}
+
+      <ItemDetailsModal
+        item={inspectedTarget?.item || null}
+        initialVariantIdx={inspectedTarget?.initialVariantIdx || 0}
+        onClose={() => setInspectedTarget(null)}
+      />
     </section>
   );
 }

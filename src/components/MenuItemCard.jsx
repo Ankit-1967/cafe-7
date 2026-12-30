@@ -1,18 +1,10 @@
 import React, { useState } from 'react';
 import { useCafe } from '../context/CafeContext';
 import { resolveAssetUrl } from '../utils/geoUtils';
+import { CATEGORY_DISPLAY_META } from '../utils/itemMetaUtils';
 import { Plus, Minus, Flame, Sparkles, Check } from 'lucide-react';
 
-const CATEGORY_FALLBACK_IMAGES = {
-  pizza: './images/3d_pizza_real.jpg',
-  coffee: './images/3d_coffee_real.jpg',
-  shakes: './images/3d_shake_real.jpg',
-  beverages: './images/3d_shake_real.jpg',
-  combos: './images/banner_offer_feast_hd.jpg',
-  default: './images/3d_burger_real.jpg',
-};
-
-export default function MenuItemCard({ item, index = 0 }) {
+export default function MenuItemCard({ item, index = 0, onInspectItem }) {
   const { cart, addToCart, updateQuantity, isStoreOpen } = useCafe();
   const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -32,7 +24,7 @@ export default function MenuItemCard({ item, index = 0 }) {
   );
   const isSelected = totalCardQuantity > 0;
 
-  const fallbackImg = CATEGORY_FALLBACK_IMAGES[item.category] || CATEGORY_FALLBACK_IMAGES.default;
+  const fallbackImg = (CATEGORY_DISPLAY_META[item.category] || CATEGORY_DISPLAY_META.default).fallbackImg;
 
   const handleAdd = () => {
     addToCart({
@@ -56,8 +48,20 @@ export default function MenuItemCard({ item, index = 0 }) {
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 z-20" />
       )}
 
-      {/* Item Image with Badges */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-black/40">
+      {/* Item Image with Badges (Tap to open full nutrition & chef details popup) */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`View details for ${item.name}`}
+        onClick={() => onInspectItem && onInspectItem(item, selectedIdx)}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && onInspectItem) {
+            e.preventDefault();
+            onInspectItem(item, selectedIdx);
+          }
+        }}
+        className="relative aspect-[4/3] w-full overflow-hidden bg-black/40 cursor-pointer"
+      >
         <img
           src={resolveAssetUrl(item.image || fallbackImg)}
           alt={item.name}
