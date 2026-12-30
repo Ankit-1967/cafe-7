@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useCafe } from '../context/CafeContext';
 import { resolveAssetUrl } from '../utils/geoUtils';
 import { getItemDisplayMeta, resolveVariantEnergy } from '../utils/itemMetaUtils';
@@ -20,13 +21,51 @@ export default function ItemDetailsModal({ item, initialVariantIdx = 0, onClose 
     setSelectedVariantIdx(initialVariantIdx || 0);
   }, [item?.id, initialVariantIdx]);
 
+  // Lock background page scroll cleanly on desktop, Android & iOS while popup is open
   useEffect(() => {
     if (!item) return;
+
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const prevBodyStyle = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+      overscrollBehavior: document.body.style.overscrollBehavior,
+    };
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      document.body.style.overflow = prevBodyStyle.overflow;
+      document.body.style.overscrollBehavior = prevBodyStyle.overscrollBehavior;
+      document.body.style.position = prevBodyStyle.position;
+      document.body.style.top = prevBodyStyle.top;
+      document.body.style.left = prevBodyStyle.left;
+      document.body.style.right = prevBodyStyle.right;
+      document.body.style.width = prevBodyStyle.width;
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    };
   }, [item, onClose]);
 
   if (!item) return null;
@@ -51,33 +90,35 @@ export default function ItemDetailsModal({ item, initialVariantIdx = 0, onClose 
     });
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-5 sm:p-6 overflow-hidden overscroll-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="item-details-title"
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/80 backdrop-blur-sm touch-none"
         onClick={onClose}
       />
 
-      {/* Lightweight Product Sheet / Modal */}
-      <div className="relative z-10 w-full sm:max-w-md bg-[#120f0d] border-t sm:border border-amber-900/35 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto animate-fadeIn">
-        {/* Close Button */}
+      {/* Centered Product Popup Frame (Close button stays pinned inside frame while body scrolls) */}
+      <div className="relative z-10 w-full max-w-md bg-[#120f0d] border border-amber-900/35 rounded-3xl shadow-2xl overflow-hidden max-h-[88dvh] flex flex-col animate-fadeIn">
+        {/* Fixed Close Button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close item details"
-          className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full bg-black/75 hover:bg-black text-stone-200 hover:text-white border border-white/15 transition-colors"
+          className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full bg-black/80 hover:bg-black text-stone-100 hover:text-white border border-white/20 shadow-lg transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
 
-        {/* Product Image */}
-        <div className="relative aspect-[16/10] w-full bg-black/50 overflow-hidden">
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto overscroll-contain">
+          {/* Product Image */}
+          <div className="relative aspect-[16/10] w-full bg-black/50 overflow-hidden">
           <img
             src={resolveAssetUrl(item.image || meta.fallbackImg)}
             alt={item.name}
@@ -107,7 +148,7 @@ export default function ItemDetailsModal({ item, initialVariantIdx = 0, onClose 
         </div>
 
         {/* Product Body */}
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
               {meta.categoryLabel}
@@ -127,29 +168,29 @@ export default function ItemDetailsModal({ item, initialVariantIdx = 0, onClose 
             )}
           </div>
 
-          {/* Prep Time, Energy (kcal), Quality */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="p-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
-              <span className="text-[10px] text-stone-400 block">Prep Time</span>
-              <span className="text-xs font-bold text-white flex items-center gap-1 mt-0.5">
+          {/* Prep Time, Energy (kcal), Quality (wrap pills cleanly instead of squeezing text) */}
+          <div className="flex flex-wrap gap-2">
+            <div className="flex-auto px-3 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <span className="text-[10px] text-stone-400 block whitespace-nowrap">Prep Time</span>
+              <span className="text-xs font-bold text-white flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
                 <Clock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                <span className="truncate">{meta.prepTime}</span>
+                <span>{meta.prepTime}</span>
               </span>
             </div>
 
-            <div className="p-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
-              <span className="text-[10px] text-stone-400 block">Energy</span>
-              <span className="text-xs font-bold text-white flex items-center gap-1 mt-0.5">
+            <div className="flex-auto px-3 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <span className="text-[10px] text-stone-400 block whitespace-nowrap">Energy</span>
+              <span className="text-xs font-bold text-white flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
                 <Flame className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-                <span className="truncate">{activeCalories}</span>
+                <span>{activeCalories}</span>
               </span>
             </div>
 
-            <div className="p-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
-              <span className="text-[10px] text-stone-400 block">Quality</span>
-              <span className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+            <div className="flex-auto px-3 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <span className="text-[10px] text-stone-400 block whitespace-nowrap">Quality</span>
+              <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
                 <Check className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate">{meta.quality}</span>
+                <span>{meta.quality}</span>
               </span>
             </div>
           </div>
@@ -232,8 +273,10 @@ export default function ItemDetailsModal({ item, initialVariantIdx = 0, onClose 
               </button>
             )}
           </div>
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -217,29 +217,29 @@ function ShowcaseSlideContent({ item, index, total, cart, addToCart, updateQuant
           </p>
         </div>
 
-        {/* Quick Metrics */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-1">
-          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] text-stone-400 block">Prep Time</span>
-            <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5">
+        {/* Quick Metrics (wrap boxes cleanly without breaking text inside) */}
+        <div className="flex flex-wrap gap-2 sm:gap-2.5 pt-1">
+          <div className="flex-auto px-3 py-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
+            <span className="text-[10px] text-stone-400 block whitespace-nowrap">Prep Time</span>
+            <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
               <Clock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-              <span className="truncate">{item.prepTime}</span>
+              <span>{item.prepTime}</span>
             </span>
           </div>
 
-          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] text-stone-400 block">Energy</span>
-            <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5">
+          <div className="flex-auto px-3 py-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
+            <span className="text-[10px] text-stone-400 block whitespace-nowrap">Energy</span>
+            <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
               <Flame className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-              <span className="truncate">{activeCalories}</span>
+              <span>{activeCalories}</span>
             </span>
           </div>
 
-          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] text-stone-400 block">Quality</span>
-            <span className="text-[11px] sm:text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+          <div className="flex-auto px-3 py-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5">
+            <span className="text-[10px] text-stone-400 block whitespace-nowrap">Quality</span>
+            <span className="text-[11px] sm:text-xs font-bold text-emerald-400 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
               <Check className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="truncate">{item.quality || 'Artisan Fresh'}</span>
+              <span>{item.quality || 'Artisan Fresh'}</span>
             </span>
           </div>
         </div>
