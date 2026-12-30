@@ -28,7 +28,7 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
   const paymentLabel = hasBankUtr
     ? order.upiUtr
     : isUnpaidOrder
-      ? (order.orderType === 'DELIVERY' ? 'Pay on Delivery' : 'Payment at Counter')
+      ? (order.orderType === 'DELIVERY' ? 'Payment at Delivery' : 'Payment at Counter')
       : 'Paid via UPI';
 
   // Build pre-filled WhatsApp message URL
@@ -153,7 +153,7 @@ export default function OrderSuccessModal({ order, onClose, onViewOrdersInCart }
         {isUnpaidOrder && (
           <div className="bg-amber-500/15 border border-amber-500/40 rounded-xl p-3 mb-3 text-xs text-amber-200 font-bold">
             💵 {order.orderType === 'DELIVERY'
-              ? `Pay on Delivery: Please pay ₹${order.totalAmount} when your order arrives.`
+              ? `Payment at Delivery: Please pay ₹${order.totalAmount} when your order arrives.`
               : `Payment at Counter: Please pay ₹${order.totalAmount} at the Cafe 7 counter.`}
           </div>
         )}

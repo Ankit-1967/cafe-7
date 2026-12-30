@@ -4,7 +4,7 @@ import { buildDynamicUpiUrl, generateQrDataUrl } from '../utils/upiUtils';
 import {
   X,
   ShieldCheck,
-  Download,
+  Banknote,
   Lock,
   ArrowRight,
   Clock
@@ -17,6 +17,7 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
     settings,
     totalAmount,
     isUpiEnabled,
+    orderMode,
     placeCustomerOrder,
   } = useCafe();
 
@@ -99,16 +100,20 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
 
   const hasStartedPayAction = hasInitiatedPayment || qrPaidChecked;
   const canConfirmOrder = hasStartedPayAction && verifyStartedAt !== null && verifySecondsLeft === 0;
+  const payLaterLabel = orderMode === 'DELIVERY' ? 'Payment at Delivery' : 'Payment at Counter';
 
-  const handleSaveQrClick = () => {
-    if (qrCodeDataUrl) {
-      const a = document.createElement('a');
-      a.href = qrCodeDataUrl;
-      a.download = `Cafe7_Pay_${orderId}.png`;
-      a.click();
-    }
-    setHasInitiatedPayment(true);
-    setVerifyStartedAt((prev) => prev || Date.now());
+  const handlePayLaterOrder = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
+    const newOrder = await placeCustomerOrder({
+      orderId,
+      paymentStatus: 'PAYMENT_PENDING_UNPAID',
+      upiUtr: 'PAY_LATER',
+    });
+
+    setIsSubmitting(false);
+    onPaymentConfirmed(newOrder);
   };
 
   const handleQrCheckboxChange = (checked) => {
@@ -201,26 +206,19 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
             </div>
           </div>
 
-          {/* Locked-Amount QR Download (Works reliably in GPay / PhonePe / Paytm Gallery Scan) */}
+          {/* Pay at Counter / Pay at Delivery Option + Scan QR Confirmation */}
           <div className="w-full mt-3 space-y-2.5">
             <button
               type="button"
-              onClick={handleSaveQrClick}
-              disabled={!qrCodeDataUrl}
-              className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border ${hasInitiatedPayment
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                : 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber'
-                } disabled:opacity-50`}
+              onClick={handlePayLaterOrder}
+              disabled={isSubmitting}
+              className="w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border bg-gradient-to-r from-amber-500/25 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/30 text-amber-300 border-amber-500/50 shadow-warm-amber disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
-              <span>
-                {hasInitiatedPayment
-                  ? 'QR Saved ✓ — Scan from Gallery in UPI App'
-                  : 'Save QR Image (Scan in GPay / PhonePe / Paytm)'}
-              </span>
+              <Banknote className="w-4 h-4 text-amber-400" />
+              <span>{isSubmitting ? 'Sending Order to Kitchen...' : payLaterLabel}</span>
             </button>
 
-            {/* Fallback confirmation for customers who scanned QR from a second device */}
+            {/* Fallback confirmation for customers who scanned QR from another phone */}
             <label className="flex items-center justify-center gap-2 text-[11px] text-stone-400 cursor-pointer select-none pt-0.5">
               <input
                 type="checkbox"
@@ -228,12 +226,13 @@ export default function PaymentModal({ isOpen, onClose, onPaymentConfirmed }) {
                 onChange={(e) => handleQrCheckboxChange(e.target.checked)}
                 className="w-3.5 h-3.5 rounded accent-amber-500"
               />
-              <span>Scanned QR &amp; paid (another phone / Gallery)</span>
+              <span>Scanned QR &amp; paid from another phone</span>
             </label>
 
             <p className="text-[11px] text-amber-300/90 text-center leading-relaxed px-1 pt-1">
-              Scan this QR directly or via <strong className="text-white">Upload from Gallery</strong> in GPay / PhonePe / Paytm, then tap{' '}
-              <strong className="text-white">Confirm Payment &amp; Place Order</strong>.
+              Scan the QR above to pay now &amp; tap{' '}
+              <strong className="text-white">Confirm Payment &amp; Place Order</strong>, or tap{' '}
+              <strong className="text-white">{payLaterLabel}</strong> above.
             </p>
           </div>
         </div>

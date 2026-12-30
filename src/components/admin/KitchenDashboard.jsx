@@ -809,7 +809,7 @@ export default function KitchenDashboard({ onClose, isStandalonePage = false }) 
                           {/^\d{12}$/.test(ord.upiUtr || '')
                             ? ord.upiUtr
                             : isPayUnpaid
-                              ? (ord.orderType === 'DELIVERY' ? 'Pay on Delivery' : 'Payment at Counter')
+                              ? (ord.orderType === 'DELIVERY' ? 'Payment at Delivery' : 'Payment at Counter')
                               : 'UPI QR'}
                         </span>
                       </div>

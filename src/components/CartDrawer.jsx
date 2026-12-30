@@ -802,7 +802,7 @@ export default function CartDrawer({ isOpen, onClose, onProceedToPayment, onDire
                   ? `Pay ₹${totalAmount} & Place Order`
                   : isPlacingDirectOrder
                     ? 'Sending Order to Kitchen...'
-                    : `Place Order • ₹${totalAmount} (${orderMode === 'DELIVERY' ? 'Pay on Delivery' : 'Pay at Counter'})`}
+                    : `Place Order • ₹${totalAmount} (${orderMode === 'DELIVERY' ? 'Payment at Delivery' : 'Payment at Counter'})`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>
